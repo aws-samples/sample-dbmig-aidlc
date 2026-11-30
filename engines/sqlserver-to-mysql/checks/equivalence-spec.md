@@ -39,7 +39,7 @@ back** afterward.
   full-text search (MySQL FULLTEXT differs), columnstore, `hierarchyid`, `sql_variant`.
 
 ## 5. Reporting
-`run-tests` writes `03-validation/equivalence-report.yaml` (+ `.md`); failures are recorded
+`run-tests` writes `03-validation/equivalence-report-<SCHEMA>.yaml` (+ `.md`); failures are recorded
 to the project follow-up log (silent mode) or prompted (interactive mode), and link back to
 the converted object and the relevant `sqlserver-to-mysql-playbook` reference.
 

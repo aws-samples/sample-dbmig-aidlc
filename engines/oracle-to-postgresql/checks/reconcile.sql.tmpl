@@ -14,9 +14,9 @@ SELECT COUNT(*) FROM {schema}.{table};
 
 -- ============================================================
 -- 2. COLUMN CHECKSUM  (order-independent aggregate hash per column)
---    Detects value-level drift after data load / conversion.
+--    Per-engine change detection; not comparable across engines (see NOTE).
 -- ============================================================
--- ORACLE (uses STANDARD_HASH; falls back to SUM/COUNT for numerics):
+-- ORACLE (ORA_HASH over TO_CHAR, summed):
 SELECT '{column}' AS col,
        COUNT({column}) AS non_nulls,
        NVL(SUM(ORA_HASH(TO_CHAR({column}))),0) AS hash_sum
@@ -26,6 +26,11 @@ SELECT '{column}' AS col,
        COUNT({column}) AS non_nulls,
        COALESCE(SUM(('x'||substr(md5({column}::text),1,15))::bit(60)::bigint),0) AS hash_sum
 FROM   {schema}.{table};
+-- NOTE: ORA_HASH (Oracle) and md5 (PostgreSQL) are different hash functions, and
+-- TO_CHAR and ::text format some values differently (numbers, dates), so these sums
+-- differ even on identical data. Compare each side only with itself (change
+-- detection between runs). For value-level equivalence across engines, use count +
+-- aggregate parity (below) and the keyed-sample comparison.
 
 -- ============================================================
 -- 3. AGGREGATE PARITY for numeric columns (tolerance-aware)

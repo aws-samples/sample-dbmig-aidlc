@@ -8,7 +8,9 @@ MySQL. The validation phase proves the converted target behaves like the source:
 
 ## 1. Data reconciliation (table level)
 - Row counts per table (`dbmig compare`) must match exactly.
-- Column checksums / aggregates compared within tolerance (see reconcile.sql.tmpl).
+- Numeric aggregates compared within tolerance; hashing differs between Oracle
+  (`ORA_HASH`) and MySQL (`MD5`), so prefer aggregate + keyed-sample comparison
+  (see reconcile.sql.tmpl).
 - Reminder: a MySQL *schema* is a *database*; the Oracle schema maps to a MySQL database.
 
 ## 2. Function parity (same input → same return value)
@@ -34,7 +36,7 @@ MySQL. The validation phase proves the converted target behaves like the source:
 - Number rounding: Oracle `NUMBER` vs MySQL `DECIMAL`/`DOUBLE`.
 
 ## 5. Reporting
-`run-tests` writes `03-validation/equivalence-report.yaml` (+ `.md`); failures are recorded
+`run-tests` writes `03-validation/equivalence-report-<SCHEMA>.yaml` (+ `.md`); failures are recorded
 to the project follow-up log (silent mode) or prompted (interactive mode), and link back to
 the converted object and the relevant `oracle-to-mysql-playbook` reference.
 

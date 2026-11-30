@@ -338,7 +338,7 @@ Prove the target behaves like the source, in two layers.
 ```bash
 ./dbmig compare --schema APP --project myproject
 ```
-Checks per-table row counts → `03-validation/reconcile_report.yaml`. Mismatches are recorded
+Checks per-table row counts → `03-validation/reconcile_report-APP.yaml`. Mismatches are recorded
 to the follow-up log (silent mode) rather than aborting the run.
 
 ### 7.2 Code equivalence — functions, procedures, packages (LLM-generated tests)
@@ -361,7 +361,7 @@ transaction that is rolled back** (representative but non-destructive).
 - **Procedures**: Kiro chooses **probe queries** that capture the procedure's effect; the
   runner snapshots each probe **before and after** the call on each engine and compares the
   **delta** — so the net effect must match even though nothing is returned.
-- Results → `03-validation/equivalence-report.yaml` (+ `.md`).
+- Results → `03-validation/equivalence-report-APP.yaml` (+ `.md`).
 - *Caveat*: a procedure that issues its own `COMMIT` can't be rolled back — test those only
   against a disposable target.
 
@@ -419,11 +419,11 @@ migrations/myproject/
 │   ├── migrate_report.yaml                 # rows copied per table
 │   └── _state/*.json                       # resume watermarks
 ├── 03-validation/
-│   ├── reconcile_report.yaml               # row-count reconciliation
+│   ├── reconcile_report-APP.yaml           # row-count reconciliation
 │   ├── test_prompts/APP/*.prompt.md        # test-gen prompts (Kiro reads these)
 │   ├── tests/APP/*.test.yaml               # test specs (Kiro writes these)
 │   ├── test-manifest.yaml                  # per-object test status
-│   └── equivalence-report.yaml / .md       # function/procedure test results
+│   └── equivalence-report-APP.yaml / .md   # function/procedure test results
 ├── follow-up.yaml / follow-up.md           # logged failures to resolve later (silent mode)
 └── 04-operations/                          # cutover runbook, rollback, monitoring
 ```

@@ -15,7 +15,7 @@ SELECT COUNT(*) FROM "{schema}"."{table}";
 -- ============================================================
 -- 2. COLUMN CHECKSUM  (order-independent aggregate hash per column)
 -- ============================================================
--- SQL SERVER (HASHBYTES over the column cast to nvarchar; summed via CHECKSUM_AGG):
+-- SQL SERVER (CHECKSUM per value, aggregated with CHECKSUM_AGG):
 SELECT '{column}' AS col,
        COUNT([{column}]) AS non_nulls,
        CHECKSUM_AGG(CHECKSUM([{column}])) AS hash_agg

@@ -9,7 +9,7 @@ defines the comparison methodology the `db-migration-validation` skill follows.
 | Check | Method | Pass condition |
 |---|---|---|
 | Row count | `COUNT(*)` per table both sides | exact match |
-| Column checksum | order-independent aggregate hash per column (see `reconcile.sql.tmpl`) | match after normalization |
+| Column checksum | order-independent aggregate hash per column (see `reconcile.sql.tmpl`) | not compared across engines (`ORA_HASH` vs `md5`); change detection only |
 | Numeric aggregates | MIN/MAX/AVG/SUM per numeric column | match within `float_tolerance` |
 | Keyed sample | N rows by PK, compared column-by-column | match after normalization |
 

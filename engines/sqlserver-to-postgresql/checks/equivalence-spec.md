@@ -39,7 +39,7 @@ The validation phase proves the converted target behaves like the source:
 - **Booleans**: SQL Server `bit` (0/1) vs PostgreSQL `boolean` — verify comparisons.
 
 ## 5. Reporting
-`run-tests` writes `03-validation/equivalence-report.yaml` (+ `.md`); failures are recorded
+`run-tests` writes `03-validation/equivalence-report-<SCHEMA>.yaml` (+ `.md`); failures are recorded
 to the project follow-up log (silent mode) or prompted (interactive mode), and link back to
 the converted object and the relevant `sqlserver-to-postgresql-playbook` reference.
 

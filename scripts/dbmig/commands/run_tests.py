@@ -12,7 +12,7 @@ non-destructive.
 
 Any comparison failure is handled per run-mode: ``silent`` (default) records it to
 the follow-up log and continues; ``interactive`` also prompts. Writes
-``03-validation/equivalence-report.yaml`` and ``.md``.
+``03-validation/equivalence-report-<SCHEMA>.yaml`` and ``.md``.
 """
 from __future__ import annotations
 
