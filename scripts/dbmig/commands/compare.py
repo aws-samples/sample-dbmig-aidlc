@@ -56,11 +56,17 @@ def check_values(source, target, src_schema: str, tgt_schema: str, table: str, *
         types = {c.upper(): t for c, t in typed}
         orderable = rv.is_orderable_key([types.get(p.upper()) for p in pk])
         limit = sample_n if mode == SAMPLE else None
+        # A text key sorts differently on each engine, so "first N by key" is a
+        # different set of rows on each side: cut only the source and look its
+        # rows up in the whole target (map path, capped).
+        tgt_limit = limit if orderable else None
         src_sql = source.ordered_select_sql(src_schema, table, typed, pk, limit)
         tgt_sql = target.ordered_select_sql(tgt_schema, table.lower(), tgt_cols,
-                                            [p.lower() for p in pk], limit)
+                                            [p.lower() for p in pk], tgt_limit)
+        # Exact numbers where the driver offers them (Oracle NUMBER as Decimal).
+        src_rows = getattr(source, "fetch_iter_exact", source.fetch_iter)(src_sql)
         res = rv.compare_rows(
-            source.fetch_iter(src_sql), target.fetch_iter(tgt_sql),
+            src_rows, target.fetch_iter(tgt_sql),
             columns=[c for c, _ in typed], key_idx=key_idx, orderable=orderable,
             fixed_char=fixed, tol=tol, map_cap=map_cap, sampled=(mode == SAMPLE))
         res["checked"] = mode
@@ -145,7 +151,7 @@ def run(args) -> int:
                     status = "mismatch"
                     console.err(f"{table}: {sc:,} rows; {_values_note(v)}")
                     fu.handle_failure(mode, followup, phase="validation",
-                                      kind="data_mismatch", obj=table,
+                                      kind="value_mismatch", obj=table,
                                       detail=_values_note(v))
                 elif v["status"] == "error":
                     status = "error"
@@ -169,10 +175,19 @@ def run(args) -> int:
         target.close()
 
     console.flush_items("03-validation/reconcile_report-<SCHEMA>.yaml")
-    # Tables that now match close any earlier mismatch/error ledger items.
+    # Close earlier ledger items only with evidence of the same strength: a count
+    # mismatch when counts now agree; a value mismatch only when a FULL value
+    # check now matches (a sample, skip or --values off proves nothing about it).
     ok_tables = [r["table"] for r in results if r.get("status") == "match"]
-    n_resolved = followup.resolve("data_mismatch", ok_tables,
-                                  note="matched on compare re-run")
+    counts_ok = [r["table"] for r in results if "source_rows" in r
+                 and r.get("source_rows") == r.get("target_rows")]
+    values_ok = [r["table"] for r in results
+                 if (r.get("values") or {}).get("status") == rv.MATCH
+                 and (r.get("values") or {}).get("checked") == FULL]
+    n_resolved = followup.resolve("data_mismatch", counts_ok,
+                                  note="row counts matched on compare re-run")
+    n_resolved += followup.resolve("value_mismatch", values_ok,
+                                   note="values matched on a full compare re-run")
     n_resolved += followup.resolve("reconcile_error", ok_tables,
                                    note="matched on compare re-run")
     if n_resolved:
@@ -191,7 +206,8 @@ def run(args) -> int:
     skipped = [r["table"] for r in results
                if (r.get("values") or {}).get("status") == rv.SKIPPED]
     if skipped:
-        console.warn(f"value check skipped for {len(skipped)} table(s): "
+        console.warn(f"{len(skipped)} of those matched on row counts only; value check "
+                     "skipped (shown as a warning on the validation gate): "
                      + ", ".join(skipped))
     if failures:
         console.warn(f"{failures} table(s) mismatch/error — recorded for follow-up "

@@ -244,6 +244,11 @@ class Engine(ABC):
         finally:
             cur.close()
 
+    def fetch_iter_exact(self, sql: str, params: Optional[dict] = None) -> Iterator[tuple]:
+        """Like ``fetch_iter`` but with numbers fetched exactly where the driver
+        would otherwise return floats (value comparison). Default: ``fetch_iter``."""
+        return self.fetch_iter(sql, params)
+
     def fetch_iter(self, sql: str, params: Optional[dict] = None,
                    arraysize: int = 5000) -> Iterator[tuple]:
         """Stream rows via server-side ``fetchmany`` so a large chunk never fully

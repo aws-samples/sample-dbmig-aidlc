@@ -30,6 +30,7 @@ from __future__ import annotations
 import datetime as dt
 import decimal
 import hashlib
+import math
 import numbers
 from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
 
@@ -109,13 +110,17 @@ def compare_values(a: Any, b: Any, tol: float) -> Optional[str]:
     num = (decimal.Decimal, float)
     if isinstance(a, num) and isinstance(b, num):
         if isinstance(a, float) or isinstance(b, float):
-            return None if abs(float(a) - float(b)) <= tol else "value"
+            fa, fb = float(a), float(b)
+            if math.isnan(fa) or math.isnan(fb):
+                return None if math.isnan(fa) and math.isnan(fb) else "value"
+            return None if abs(fa - fb) <= tol else "value"
         return None if a == b else "value"
     return None if a == b else "value"
 
 
-def _key(row: Sequence[Any], key_idx: Sequence[int]) -> tuple:
-    return tuple(normalise(row[i]) for i in key_idx)
+def _key(row: Sequence[Any], key_idx: Sequence[int],
+         fixed: Optional[Sequence[bool]] = None) -> tuple:
+    return tuple(normalise(row[i], bool(fixed and fixed[i])) for i in key_idx)
 
 
 class _Tally:
@@ -199,7 +204,7 @@ def compare_rows(source_rows: Iterable[Sequence[Any]],
 def _merge(src: Iterator, tgt: Iterator, key_idx, tally: _Tally, sampled: bool) -> None:
     s, t = next(src, None), next(tgt, None)
     while s is not None and t is not None:
-        ks, kt = _key(s, key_idx), _key(t, key_idx)
+        ks, kt = _key(s, key_idx, tally.fixed), _key(t, key_idx, tally.fixed)
         if ks == kt:
             tally.rows(ks, s, t)
             s, t = next(src, None), next(tgt, None)
@@ -212,10 +217,10 @@ def _merge(src: Iterator, tgt: Iterator, key_idx, tally: _Tally, sampled: bool) 
     if sampled:
         return
     while s is not None:
-        tally.missing(_key(s, key_idx), "source")
+        tally.missing(_key(s, key_idx, tally.fixed), "source")
         s = next(src, None)
     while t is not None:
-        tally.missing(_key(t, key_idx), "target")
+        tally.missing(_key(t, key_idx, tally.fixed), "target")
         t = next(tgt, None)
 
 
@@ -226,9 +231,9 @@ def _map(source_rows, target_rows, key_idx, tally: _Tally, cap: int,
         if n > cap:
             return {"status": SKIPPED, "strategy": "map",
                     "reason": f"text key over cap ({cap:,} rows)"}
-        by_key[_key(row, key_idx)] = row
+        by_key[_key(row, key_idx, tally.fixed)] = row
     for row in source_rows:
-        k = _key(row, key_idx)
+        k = _key(row, key_idx, tally.fixed)
         trow = by_key.pop(k, None)
         if trow is None:
             tally.missing(k, "source")

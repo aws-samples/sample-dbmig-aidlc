@@ -52,8 +52,11 @@ Compares row counts and, when `testing.equivalence.column_checksums` is true (or
 Values are normalised first (decimal scale, date vs timestamp, LOB content, fixed CHAR
 padding); a source NULL against a target `''` is reported as `empty_string_vs_null`, not
 treated as equal. A value difference sets the table to `mismatch` with the first differing
-key and column. Tables without a primary key, or with a text key above the map cap, are
-reported `values: skipped`, never passed; carry them into the gate summary.
+key and column and logs a `value_mismatch` follow-up, which only a later FULL value check
+closes. Tables without a primary key, or with a text key above the map cap, match on row
+counts only: they are reported `values: skipped` and listed as a validation gate warning;
+carry them into the gate summary. Target columns are assumed to be the source names
+lower-cased, as `migrate-data` writes them.
 Writes `03-validation/reconcile_report-<S>.yaml`. Mismatches are logged to the follow-up file
 (silent) or surfaced (interactive). Do not write your own row comparison script; extend
 `compare` if something is missing.
@@ -127,7 +130,7 @@ the application carry-forward (the app's code paths over those tables are untest
 ## Gate
 Summarize pass/fail counts, `LOW_COVERAGE` objects, and open follow-up items, plus
 `./dbmig gate status --project <P>` (blockers and the item kinds that need acknowledgement:
-open follow-ups, failed test cases, row-count or value mismatches, failed DMS SC VERIFY items). Point
+open follow-ups, failed test cases, row-count mismatches, value mismatches (`value_mismatch`), failed DMS SC VERIFY items). Point
 reviewers to the test browser (`./dbmig review --project <P> --open`, *Tests* page). **Stop at
 the gate: "Approve the equivalence test results?"** Proceeding with open follow-up items is
 allowed (silent mode) but must be explicitly acknowledged: record the approval with

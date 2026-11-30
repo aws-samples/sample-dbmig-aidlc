@@ -194,7 +194,7 @@ def run_compare(tmp_path, monkeypatch):
     monkeypatch.setenv("DBMIG_MIGRATIONS_DIR", str(mig))
     monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
 
-    def _run(src_tables, tgt_tables, *, testing=None, values=None):
+    def _run(src_tables, tgt_tables, *, testing=None, values=None, target_cls=None):
         cfg = tmp_path / "migration-config.yaml"
         cfg.write_text(yaml.safe_dump({"project": "p1", "testing": testing or {}}))
         monkeypatch.setenv("MIGRATION_CONFIG", str(cfg))
@@ -202,7 +202,7 @@ def run_compare(tmp_path, monkeypatch):
         monkeypatch.setattr(compare.engines, "get_source_engine",
                             lambda pair: _FakeSource(src_tables))
         monkeypatch.setattr(compare.engines, "get_target_engine",
-                            lambda pair: _FakeTarget(tgt_tables))
+                            lambda pair: (target_cls or _FakeTarget)(tgt_tables))
 
         class A:
             schema, project, tables, target_schema, mode = "APP", "p1", None, None, None
@@ -301,3 +301,80 @@ def test_ordered_select_sql_per_engine():
     assert my == "SELECT `id`, `name` FROM `demo`.`publishers` ORDER BY `id`"
     with pytest.raises(ValueError):
         OracleEngine.ordered_select_sql(None, "DEMO", "T; DROP", typed, ["ID"])
+
+
+# ---- review fixes ---------------------------------------------------------------
+
+def test_fixed_char_key_padding_is_ignored_when_matching_keys():
+    cols = ["CODE", "V"]
+    r = rv.compare_rows([("AB  ", 1)], [("AB", 1)], columns=cols, key_idx=[0],
+                        orderable=False, fixed_char=[True, False])
+    assert r["status"] == rv.MATCH
+
+
+def test_nan_equals_nan():
+    r = rv.compare_rows([(1, float("nan"))], [(1, float("nan"))], columns=["ID", "F"],
+                        key_idx=[0], orderable=True)
+    assert r["status"] == rv.MATCH
+
+
+class _CollatedTarget(_FakeTarget):
+    """Target that sorts text keys case-insensitively, as a PostgreSQL collation does."""
+    def fetch_iter(self, sql, params=None):
+        _, table, limit = sql
+        t = self.tables[table]
+        i = [c for c, _ in t["cols"]].index(t["pk"][0])
+        rows = sorted(t["rows"], key=lambda r: str(r[i]).lower())
+        return iter(rows[:limit] if limit else rows)
+
+
+def test_sample_mode_with_text_key_does_not_cut_the_target(run_compare):
+    tabs = {"LOGS": {"cols": [("SERIES", "VARCHAR2"), ("V", "NUMBER")], "pk": ["SERIES"],
+                     "rows": [("B", 1), ("Z", 2), ("a", 3)]}}
+    # Source binary order B, Z, a; target collated order a, B, Z. The first two differ,
+    # so cutting both sides to 2 rows would report Z as missing. Only the source is cut.
+    res = run_compare(tabs, tabs, testing={**ON, "sample_rows_per_table": 2},
+                      values="sample", target_cls=_CollatedTarget)
+    assert res["LOGS"]["status"] == "match", res["LOGS"]
+    assert res["LOGS"]["values"]["strategy"] == "map"
+    assert res["LOGS"]["values"]["rows_compared"] == 2
+
+
+def _followups(tmp_path):
+    p = tmp_path / "migrations" / "p1" / "follow-up.yaml"
+    data = yaml.safe_load(p.read_text()) if p.exists() else []
+    items = data.get("items", data) if isinstance(data, dict) else data
+    return {(i["kind"], i["status"]) for i in items}
+
+
+def test_value_mismatch_closes_only_on_a_full_value_match(run_compare, tmp_path):
+    big = {"PUBLISHERS": {"cols": PUB, "pk": ["ID"],
+                          "rows": [(i, f"n{i}") for i in range(1, 6)]}}
+    bad = {"PUBLISHERS": dict(big["PUBLISHERS"],
+                              rows=[(i, f"n{i}") for i in range(1, 5)] + [(5, "changed")])}
+    run_compare(big, bad, testing=ON)
+    assert ("value_mismatch", "open") in _followups(tmp_path)
+    # A sample that does not reach row 5, and a counts-only run, must not close it.
+    run_compare(big, bad, testing={**ON, "sample_rows_per_table": 2}, values="sample")
+    run_compare(big, bad, values="off")
+    assert ("value_mismatch", "open") in _followups(tmp_path)
+    run_compare(big, big, testing=ON)
+    assert ("value_mismatch", "resolved") in _followups(tmp_path)
+
+
+def test_gate_warns_on_skipped_value_checks(tmp_path, monkeypatch):
+    mig = tmp_path / "migrations"
+    monkeypatch.setenv("DBMIG_MIGRATIONS_DIR", str(mig))
+    cfg = tmp_path / "migration-config.yaml"
+    cfg.write_text(yaml.safe_dump({"project": "p1", "scope": {"schemas": ["APP"]},
+                                   "strategy": {"mode": "full"}}))
+    monkeypatch.setenv("MIGRATION_CONFIG", str(cfg))
+    ws = mig / "p1"
+    (ws / "03-validation").mkdir(parents=True)
+    (ws / "01-assessment").mkdir(parents=True)
+    (ws / "03-validation" / "reconcile_report-APP.yaml").write_text(yaml.safe_dump(
+        {"results": [{"table": "AUDIT_LOG", "source_rows": 2, "target_rows": 2,
+                      "status": "match",
+                      "values": {"status": "skipped", "reason": "no primary key"}}]}))
+    w = gates.warnings(load(ws), "validation")
+    assert any("AUDIT_LOG" in x and "row counts only" in x for x in w), w
