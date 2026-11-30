@@ -170,11 +170,16 @@ def build_parser() -> argparse.ArgumentParser:
                    help="actually sync the counters, then re-verify (default: report only)")
 
     # compare
-    p = sub.add_parser("compare", help="reconcile source vs target row counts")
+    p = sub.add_parser("compare", help="reconcile source vs target row counts and values")
     _add_common(p, tables=True)
     p.add_argument("--target-schema", dest="target_schema", default=None,
                    help="target schema/database name (default: the DMS SC target schema "
                         "recorded by import-dms-sc, else --schema lower-cased)")
+    p.add_argument("--values", choices=["full", "sample", "off"], default=None,
+                   help="also compare row values by primary key: full (every row), "
+                        "sample (first testing.sample_rows_per_table rows) or off "
+                        "(default: full when testing.equivalence.column_checksums "
+                        "is true, else off)")
     _add_mode(p)
 
     # diff-target (reconcile DMS SC import against live target)

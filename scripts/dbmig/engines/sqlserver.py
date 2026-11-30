@@ -178,6 +178,18 @@ class SQLServerEngine(SourceEngine):
         return set(self._computed_columns(schema, table).keys())
 
     def primary_key_columns(self, schema: str, table: str) -> List[str]:
+        return self._primary_key_columns(schema, table)
+
+    def ordered_select_sql(self, schema, table, typed_cols, order_by, limit=None):
+        assert_identifier(schema, table, *order_by)
+        top = f"TOP {int(limit)} " if limit else ""
+        sql = (f"SELECT {top}{_select_list(typed_cols)} "  # nosec B608
+               f"FROM {_q(schema)}.{_q(table)}")
+        if order_by:
+            sql += " ORDER BY " + ", ".join(_q(c) for c in order_by)
+        return sql
+
+    def _primary_key_columns(self, schema: str, table: str) -> List[str]:
         assert_identifier(schema, table)
         _, rows = self.fetch(
             "SELECT kcu.COLUMN_NAME "  # nosec B608

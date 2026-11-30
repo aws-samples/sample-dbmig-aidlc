@@ -11,6 +11,8 @@ The validation phase proves the converted target behaves like the source:
 - Numeric aggregates compared within tolerance; hashing algorithms differ between
   SQL Server (`CHECKSUM_AGG`) and PostgreSQL (`md5`), so prefer aggregate + keyed-sample
   comparison for value-level equivalence (see reconcile.sql.tmpl).
+- `dbmig compare` does the keyed comparison (every row's values by primary key) when
+  `testing.equivalence.column_checksums` is true or with `--values full|sample`.
 
 ## 2. Function parity (same input → same return value)
 - SQL Server: `SELECT [schema].[fn](@a);`   PostgreSQL: `SELECT schema.fn(:a);`

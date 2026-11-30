@@ -11,7 +11,7 @@ defines the comparison methodology the `db-migration-validation` skill follows.
 | Row count | `COUNT(*)` per table both sides | exact match |
 | Column checksum | order-independent aggregate hash per column (see `reconcile.sql.tmpl`) | not compared across engines (`ORA_HASH` vs `md5`); change detection only |
 | Numeric aggregates | MIN/MAX/AVG/SUM per numeric column | match within `float_tolerance` |
-| Keyed sample | N rows by PK, compared column-by-column | match after normalization |
+| Keyed comparison | `dbmig compare`: every row (or the first `sample_rows_per_table` with `--values sample`) by PK, compared column-by-column | match after normalization |
 
 ## 2. Query parity
 

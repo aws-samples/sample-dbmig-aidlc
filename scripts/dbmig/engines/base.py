@@ -408,6 +408,14 @@ class SourceEngine(Engine, ABC):
         return [(name, typ) for name, typ in self.table_columns(schema, table)
                 if name.lower() not in virtual]
 
+    def ordered_select_sql(self, schema: str, table: str,
+                           typed_cols: List[Tuple[str, str]], order_by: List[str],
+                           limit: Optional[int] = None) -> str:
+        """SELECT of ``typed_cols`` from one table ordered by ``order_by`` (the
+        primary key), optionally cut to the first ``limit`` rows. Used by the
+        value check in ``dbmig compare``. Source engines override."""
+        raise NotImplementedError(f"{type(self).__name__} has no ordered_select_sql")
+
     @abstractmethod
     def chunk_iterator(self, schema: str, table: str, pk_cols: List[str],
                        batch_size: int, pk_lo: Optional[int] = None,
@@ -600,6 +608,13 @@ class TargetEngine(Engine, ABC):
         """Sequences in ``schema`` NOT owned by a column — ``[{name, last_value}]``
         (need a manual source-value sync at cutover). Default: none."""
         return []
+
+    def ordered_select_sql(self, schema: str, table: str, cols: List[str],
+                           order_by: List[str], limit: Optional[int] = None) -> str:
+        """SELECT of ``cols`` from one target table ordered by ``order_by``,
+        optionally cut to the first ``limit`` rows (value check in ``compare``).
+        Target engines override."""
+        raise NotImplementedError(f"{type(self).__name__} has no ordered_select_sql")
 
     def target_columns(self, schema: str, table: str) -> List[str]:
         """Return the existing target table's column names (lower-cased, ordinal

@@ -11,6 +11,8 @@ back** afterward.
 - Numeric aggregates compared within tolerance; hashing differs between SQL Server
   (`CHECKSUM_AGG`) and MySQL (`MD5`), so prefer aggregate + keyed-sample comparison
   (see reconcile.sql.tmpl). Reminder: a MySQL *schema* is a *database*.
+- `dbmig compare` does the keyed comparison (every row's values by primary key) when
+  `testing.equivalence.column_checksums` is true or with `--values full|sample`.
 
 ## 2. Function parity (same input → same return value)
 - SQL Server: `SELECT [schema].[fn](@a);`   MySQL: `SELECT schema.fn(:a);`

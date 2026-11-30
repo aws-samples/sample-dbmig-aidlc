@@ -85,10 +85,10 @@ testing:
   # Override per run with `migrate-data --method {toolkit,fdw}`.
   data_method: toolkit
   data_volume: sample          # full | sample
-  sample_rows_per_table: 1000
+  sample_rows_per_table: 1000  # also the window for `compare --values sample`
   equivalence:
     reconcile_row_counts: true
-    column_checksums: true
+    column_checksums: true      # compare checks every row's values by primary key
     query_parity: true
     function_parity: true
     procedure_parity: true

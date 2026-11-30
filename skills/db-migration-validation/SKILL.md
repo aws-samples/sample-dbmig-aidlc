@@ -1,6 +1,6 @@
 ---
 name: db-migration-validation
-description: Validation & Testing phase of an AI-DLC database migration. Use after Construction is approved, or when the user asks to validate, test, reconcile, or verify a database migration — to prove the converted target behaves the same as the source. Loads test data (one-time load via dbmig for dev/test, or consumes data already loaded via AWS DMS), reconciles row counts, and runs LLM-generated equivalence tests for functions/procedures/packages — same input → same return value (functions) and same net effect (procedures) — executed inside a rolled-back transaction. You (the AI assistant) generate the test specs from sampled real data. Failures are logged for follow-up (silent mode) or prompted (interactive mode). Writes artifacts to migrations/<project>/03-validation/.
+description: Validation & Testing phase of an AI-DLC database migration. Use after Construction is approved, or when the user asks to validate, test, reconcile, or verify a database migration — to prove the converted target behaves the same as the source. Loads test data (one-time load via dbmig for dev/test, or consumes data already loaded via AWS DMS), reconciles row counts and row values, and runs LLM-generated equivalence tests for functions/procedures/packages — same input → same return value (functions) and same net effect (procedures) — executed inside a rolled-back transaction. You (the AI assistant) generate the test specs from sampled real data. Failures are logged for follow-up (silent mode) or prompted (interactive mode). Writes artifacts to migrations/<project>/03-validation/.
 ---
 
 # Validation & Testing — Equivalence
@@ -43,12 +43,20 @@ is loaded** (enforced FKs would otherwise dictate load order, and row triggers w
 loaded data). Writes `02-construction/apply_report_postdata.yaml`; the same automated
 error-retry loop applies. This is a **gated** target write — confirm before running.
 
-## Step 3 — Reconcile data (row counts)
+## Step 3 — Reconcile data (row counts and values)
 ```bash
 ./dbmig compare --schema <S> --project <P>
 ```
+Compares row counts and, when `testing.equivalence.column_checksums` is true (or with
+`--values full|sample`), the value of every column in every row, keyed by the primary key.
+Values are normalised first (decimal scale, date vs timestamp, LOB content, fixed CHAR
+padding); a source NULL against a target `''` is reported as `empty_string_vs_null`, not
+treated as equal. A value difference sets the table to `mismatch` with the first differing
+key and column. Tables without a primary key, or with a text key above the map cap, are
+reported `values: skipped`, never passed; carry them into the gate summary.
 Writes `03-validation/reconcile_report-<S>.yaml`. Mismatches are logged to the follow-up file
-(silent) or surfaced (interactive).
+(silent) or surfaced (interactive). Do not write your own row comparison script; extend
+`compare` if something is missing.
 
 ## Step 4 — Generate equivalence tests from REAL data (you do this)
 ```bash
@@ -119,7 +127,7 @@ the application carry-forward (the app's code paths over those tables are untest
 ## Gate
 Summarize pass/fail counts, `LOW_COVERAGE` objects, and open follow-up items, plus
 `./dbmig gate status --project <P>` (blockers and the item kinds that need acknowledgement:
-open follow-ups, failed test cases, row-count mismatches, failed DMS SC VERIFY items). Point
+open follow-ups, failed test cases, row-count or value mismatches, failed DMS SC VERIFY items). Point
 reviewers to the test browser (`./dbmig review --project <P> --open`, *Tests* page). **Stop at
 the gate: "Approve the equivalence test results?"** Proceeding with open follow-up items is
 allowed (silent mode) but must be explicitly acknowledged: record the approval with
