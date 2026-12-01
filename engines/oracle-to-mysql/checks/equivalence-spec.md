@@ -12,6 +12,8 @@ MySQL. The validation phase proves the converted target behaves like the source:
   (`ORA_HASH`) and MySQL (`MD5`), so prefer aggregate + keyed-sample comparison
   (see reconcile.sql.tmpl).
 - Reminder: a MySQL *schema* is a *database*; the Oracle schema maps to a MySQL database.
+- `dbmig compare` does the keyed comparison (every row's values by primary key) when
+  `testing.equivalence.column_checksums` is true or with `--values full|sample`.
 
 ## 2. Function parity (same input → same return value)
 - Oracle: `SELECT app.fn(:a) FROM dual;`  MySQL: `SELECT app.fn(:a);`

@@ -420,6 +420,15 @@ def _app_blockers(proj: Project, phase: str) -> List[str]:
 def warnings(proj: Project, phase: str) -> List[str]:
     """Advisory notes shown with a gate (never block approval)."""
     out: List[str] = []
+    if phase == "validation":
+        v = proj.dir / "03-validation"
+        for s in _schemas(proj):
+            rows = _yaml(v / f"reconcile_report-{s}.yaml").get("results") or []
+            skipped = [str(r.get("table")) for r in rows if isinstance(r, dict)
+                       and (r.get("values") or {}).get("status") == "skipped"]
+            if skipped:
+                out.append(f"{s}: value check skipped for {len(skipped)} table(s), matched on "
+                           f"row counts only: {_fmt(skipped)}")
     if phase == "app-inception":
         st = status(proj, "construction")
         if st != "approved":
@@ -445,7 +454,7 @@ def acknowledgements(proj: Project, phase: str) -> Dict[str, int]:
                 kinds["test_failure"] += failed
             mism = [r for r in (_yaml(v / f"reconcile_report-{s}.yaml").get("results") or [])
                     if isinstance(r, dict) and r.get("status") not in (None, "match")]
-            if mism and not kinds.get("data_mismatch"):
+            if mism and not (kinds.get("data_mismatch") or kinds.get("value_mismatch")):
                 kinds["data_mismatch"] += len(mism)
             items = (_yaml(a / f"dms-sc-verification-{s}.yaml").get("items") or {})
             nf = sum(1 for i in items.values() if isinstance(i, dict) and i.get("status") == "failed")

@@ -338,8 +338,11 @@ Prove the target behaves like the source, in two layers.
 ```bash
 ./dbmig compare --schema APP --project myproject
 ```
-Checks per-table row counts → `03-validation/reconcile_report-APP.yaml`. Mismatches are recorded
-to the follow-up log (silent mode) rather than aborting the run.
+Checks per-table row counts and, when `testing.equivalence.column_checksums` is true, every
+row's values by primary key (`--values full|sample|off` overrides) →
+`03-validation/reconcile_report-APP.yaml`. A value difference is reported with the first
+differing key and column. Mismatches are recorded to the follow-up log (silent mode) rather
+than aborting the run.
 
 ### 7.2 Code equivalence — functions, procedures, packages (LLM-generated tests)
 

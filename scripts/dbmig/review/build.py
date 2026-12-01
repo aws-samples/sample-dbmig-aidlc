@@ -347,10 +347,10 @@ def _tests(d) -> str:
                '<input type="search" placeholder="Filter objects…" data-filter-blocks=".test"></div>')
     out += [_test_block(t) for t in d["tests"]] or ["<p>No equivalence tests yet.</p>"]
     for s, rows in d["reconcile"].items():
-        out.append(f"<h2>Row-count reconcile — {r.esc(s)}</h2>" + _table(
-            ["Table", "Source rows", "Target rows", "Status"],
+        out.append(f"<h2>Reconcile — {r.esc(s)}</h2>" + _table(
+            ["Table", "Source rows", "Target rows", "Values", "Status"],
             [[r.esc(x.get("table")), r.esc(x.get("source_rows")), r.esc(x.get("target_rows")),
-              badge(x.get("status"))] for x in rows]))
+              r.esc(_values_cell(x)), badge(x.get("status"))] for x in rows]))
     return "".join(out)
 
 
@@ -488,3 +488,21 @@ def build(ws: Path, out: Path) -> Dict[str, Any]:
     (out / "version.txt").write_text(_dt.datetime.now(_dt.timezone.utc).isoformat())
     return {"out": str(out), "objects": len(d["objects"]), "tests": len(d["tests"]), "docs": len(d["docs"]),
             "decisions": len(d["decisions"])}
+
+
+def _values_cell(row) -> str:
+    """One-line summary of a reconcile row's value check (``compare --values``)."""
+    v = row.get("values") or {}
+    st = v.get("status")
+    if not st:
+        return "not checked"
+    if st == "match":
+        return f"match ({v.get('rows_compared', 0)} rows)"
+    if st == "skipped":
+        return f"skipped: {v.get('reason')}"
+    if st == "error":
+        return f"error: {v.get('error')}"
+    f = v.get("first") or {}
+    col = f", column {f.get('column')}" if f.get("column") else ""
+    return (f"{v.get('mismatched_rows')} row(s) differ; first: key {f.get('key')}{col} "
+            f"({f.get('kind')})")

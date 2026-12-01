@@ -664,6 +664,43 @@ class OracleEngine(SourceEngine):
     def primary_key_columns(self, schema, table):
         return primary_key_columns(self.connection, schema, table)
 
+    def fetch_iter_exact(self, sql, params=None, arraysize=5000):
+        """Stream rows with NUMBER fetched as ``Decimal``: python-oracledb returns
+        fractional NUMBERs as float by default, which would compare inexactly."""
+        import decimal
+        import oracledb
+
+        def _number_as_decimal(cursor, metadata):
+            if metadata.type_code is oracledb.DB_TYPE_NUMBER:
+                return cursor.var(decimal.Decimal, arraysize=cursor.arraysize)
+            return None
+
+        cur = self.connection.cursor()
+        try:
+            cur.arraysize = arraysize
+            cur.outputtypehandler = _number_as_decimal
+            cur.execute(sql, params or {}) if params else cur.execute(sql)
+            while True:
+                rows = cur.fetchmany(arraysize)
+                if not rows:
+                    break
+                yield from rows
+        finally:
+            cur.close()
+
+    def ordered_select_sql(self, schema, table, typed_cols, order_by, limit=None):
+        # Same identifier handling as chunk_iterator: schema/table unquoted (catalog
+        # folding), column names quoted. ROWNUM, not FETCH FIRST, so 11.2 works.
+        assert_identifier(schema, table, *order_by)
+        q = lambda c: '"' + str(c).replace('"', '""') + '"'  # noqa: E731
+        sql = (f"SELECT {', '.join(q(c) for c, _ in typed_cols)} "  # nosec B608
+               f"FROM {schema}.{table}")
+        if order_by:
+            sql += " ORDER BY " + ", ".join(q(c) for c in order_by)
+        if limit:
+            sql = f"SELECT * FROM ({sql}) WHERE ROWNUM <= {int(limit)}"  # nosec B608
+        return sql
+
     def table_columns(self, schema, table):
         return table_columns(self.connection, schema, table)
 

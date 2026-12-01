@@ -315,6 +315,15 @@ class PostgreSQLEngine(TargetEngine):
     def primary_key_columns(self, schema, table):
         return primary_key_columns(self.connection, schema, table)
 
+    def ordered_select_sql(self, schema, table, cols, order_by, limit=None):
+        sql = (f"SELECT {', '.join(_quote_ident(c) for c in cols)} "  # nosec B608
+               f"FROM {_qualified(schema, table)}")
+        if order_by:
+            sql += " ORDER BY " + ", ".join(_quote_ident(c) for c in order_by)
+        if limit:
+            sql += f" LIMIT {int(limit)}"
+        return sql
+
     def reset_identity(self, schema, table):
         # Advance each identity/serial sequence so the next generated key is
         # MAX(col)+1 (or START when empty) — app inserts after a data load (which
