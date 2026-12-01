@@ -10,8 +10,8 @@ production safely, with a way back. Mirrors AI-DLC Operations: deploy and monito
 accumulated context, human signs off.
 
 ## Inputs
-- Approved validation results (`03-validation/equivalence-report.md` +
-  `03-validation/reconcile_report.yaml`)
+- Approved validation results (`03-validation/equivalence-report-<S>.md` +
+  `03-validation/reconcile_report-<S>.yaml`)
 - Conversion log and migration plan (for scope and known caveats)
 - `connections.yaml`, `migration-config.yaml`
 - The pair's playbook operations chapters (read the chapter `_index.md`, then only the files

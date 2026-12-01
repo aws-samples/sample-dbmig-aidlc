@@ -14,8 +14,9 @@ SELECT COUNT(*) FROM `{schema}`.`{table}`;
 
 -- ============================================================
 -- 2. COLUMN CHECKSUM  (order-independent aggregate hash per column)
+--    Per-engine change detection; not comparable across engines (see NOTE).
 -- ============================================================
--- ORACLE:
+-- ORACLE (ORA_HASH over TO_CHAR, summed):
 SELECT '{column}' AS col,
        COUNT({column}) AS non_nulls,
        NVL(SUM(ORA_HASH(TO_CHAR({column}))),0) AS hash_sum
@@ -25,6 +26,11 @@ SELECT '{column}' AS col,
        COUNT(`{column}`) AS non_nulls,
        COALESCE(SUM(CONV(SUBSTRING(MD5(CAST(`{column}` AS CHAR)),1,15),16,10)),0) AS hash_sum
 FROM   `{schema}`.`{table}`;
+-- NOTE: ORA_HASH (Oracle) and MD5 (MySQL) are different hash functions, and
+-- TO_CHAR and CAST(... AS CHAR) format some values differently (numbers, dates), so these sums
+-- differ even on identical data. Compare each side only with itself (change
+-- detection between runs). For value-level equivalence across engines, use count +
+-- aggregate parity (below) and the keyed-sample comparison.
 
 -- ============================================================
 -- 3. AGGREGATE PARITY for numeric columns (tolerance-aware)

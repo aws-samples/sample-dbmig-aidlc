@@ -47,7 +47,7 @@ error-retry loop applies. This is a **gated** target write — confirm before ru
 ```bash
 ./dbmig compare --schema <S> --project <P>
 ```
-Writes `03-validation/reconcile_report.yaml`. Mismatches are logged to the follow-up file
+Writes `03-validation/reconcile_report-<S>.yaml`. Mismatches are logged to the follow-up file
 (silent) or surfaced (interactive).
 
 ## Step 4 — Generate equivalence tests from REAL data (you do this)
@@ -96,7 +96,7 @@ and add a case for each listed difference the object can hit. Then, for each `pe
 Each case runs on **both engines inside a transaction that is rolled back** afterward — real
 data, real writes, but non-destructive. Functions compare the return value; procedures
 compare before/after deltas per probe (tolerance/normalization from
-`testing.equivalence`). Results go to `03-validation/equivalence-report.yaml` (+ `.md`).
+`testing.equivalence`). Results go to `03-validation/equivalence-report-<S>.yaml` (+ `.md`).
 Failures are logged to the follow-up file (silent) or prompted (interactive).
 
 **Re-runs keep the ledger honest automatically:** a case that failed earlier and passes now

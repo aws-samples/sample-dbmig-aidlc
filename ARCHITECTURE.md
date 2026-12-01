@@ -268,7 +268,7 @@ migrations/<project>/
 ├── 02-construction/  prompts/ · ddl/ · manifest.yaml · apply_report.yaml · retries/
 │                     code_prompts/ · code/ · code-manifest.yaml
 ├── data/             migrate_report.yaml · _state/ (resume watermarks)
-├── 03-validation/    reconcile_report.yaml · test_prompts/ · tests/ · equivalence-report.yaml
+├── 03-validation/    reconcile_report-<SCHEMA>.yaml · test_prompts/ · tests/ · equivalence-report-<SCHEMA>.yaml
 ├── 04-operations/    cutover-runbook.md · rollback-plan.md · monitoring.md
 └── follow-up.yaml    logged conversion/test failures awaiting human follow-up
 ```
