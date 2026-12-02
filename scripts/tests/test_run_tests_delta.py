@@ -53,3 +53,29 @@ def test_non_numeric_both_unchanged_matches():
 def test_numeric_vs_transition_never_equal():
     assert not _delta_equal(3.0, (True, "x"), TOL)
     assert not _delta_equal((False, "x"), 0.0, TOL)
+
+
+
+def test_equivalence_options_control_whitespace_and_row_order(monkeypatch):
+    from dbmig.commands import run_tests as rt
+    monkeypatch.setitem(rt._OPTS, "normalize_whitespace", True)
+    assert rt._equal("a  b", "a b", TOL)
+    monkeypatch.setitem(rt._OPTS, "normalize_whitespace", False)
+    assert not rt._equal("a  b", "a b", TOL)
+
+    class E:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def fetch(self, sql):
+            return [], self.rows
+
+        def rollback(self):
+            pass
+    case = {"compare": "resultset", "source_sql": "s", "target_sql": "t"}
+    src, tgt = E([(1,), (2,)]), E([(2,), (1,)])
+    monkeypatch.setitem(rt._OPTS, "sort_unordered_results", True)
+    assert rt._run_function_case(src, tgt, case, TOL)[0]
+    monkeypatch.setitem(rt._OPTS, "sort_unordered_results", False)
+    assert not rt._run_function_case(src, tgt, case, TOL)[0]
+    assert rt._run_function_case(src, tgt, dict(case, ordered=False), TOL)[0]

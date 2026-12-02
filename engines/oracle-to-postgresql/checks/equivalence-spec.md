@@ -6,12 +6,23 @@ defines the comparison methodology the `db-migration-validation` skill follows.
 
 ## 1. Data reconciliation (table level)
 
+`dbmig compare` does this, per `testing.equivalence.column_checksums`
+(`auto | full | sample | off`, default `auto`; `--values` overrides):
+
 | Check | Method | Pass condition |
 |---|---|---|
-| Row count | `COUNT(*)` per table both sides | exact match |
-| Column checksum | order-independent aggregate hash per column (see `reconcile.sql.tmpl`) | not compared across engines (`ORA_HASH` vs `md5`); change detection only |
-| Numeric aggregates | MIN/MAX/AVG/SUM per numeric column | match within `float_tolerance` |
-| Keyed comparison | `dbmig compare`: every row (or the first `sample_rows_per_table` with `--values sample`) by PK, compared column-by-column | match after normalization |
+| Row count | `COUNT(*)` per table on both sides | exact match |
+| Values | every row (or a sample spread over the key range) by primary key or NOT NULL unique key, column by column, in partitions compared in parallel (`dbmig.value_check`) | equal after normalisation (decimal scale, date vs timestamp, CHAR padding, LOB content, JSON, intervals); `''` vs NULL is a difference |
+| Comparison rules | per column in `03-validation/value-rules-<S>.yaml`: SQL per side or built-in comparators, for format-only differences or an accepted loss | as the rule says; the rule id is reported |
+
+A second path, `dbmig dms-validation prepare | import`, runs the same check as an AWS DMS
+validation-only task (no AWS calls by the toolkit; DMS cannot check every type, the command
+lists which).
+
+The templates in `reconcile.sql.tmpl` are manual aids only. The column checksum there uses
+different hash functions per engine (`ORA_HASH` on Oracle, `md5` on PostgreSQL), so it detects change on
+one side between runs and is **not** comparable across engines; the numeric aggregates
+(MIN/MAX/AVG/SUM) are comparable within `float_tolerance`.
 
 ## 2. Query parity
 

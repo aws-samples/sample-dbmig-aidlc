@@ -15,7 +15,7 @@ Masked: hosts, account ids, local paths and credentials are placeholders.
 |---|---|
 | Inventory | 20 tables, 4 views, 7 functions, 14 procedures, 2,963 rows; decision item **`case_insensitive_collation`** (82 `_CI_` string columns) |
 | Tables / code | **20/20** (17/20 on the first apply — `citext` not on the apply session's search path, fixed by writing `dbo.citext`) and **25/25**; post-data **6/6** |
-| Data | **20/20** tables reconcile; identity **14/14** safe |
+| Data | **20/20** tables reconcile (row counts; recorded before the value check); identity **14/14** safe |
 | Equivalence tests | **69/69** first run — the 68 carried cases plus a full result-set comparison of `uspgetbillofmaterials` (3 rows × 8 columns) |
 | App | 4 files (+49/−13); builds; runs against the migrated schema; search (`gold`, `GOLD`, `children of`), details, cart, wishlist, address, 5 admin pages 200 with 0 PostgreSQL errors |
 | Traceability | `conversion-log.md` cites **10 distinct playbook topics** |

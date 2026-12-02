@@ -40,7 +40,15 @@ def _stmt(eng, sql: str) -> None:
     eng.execute(sql)
 
 
-def _equal(a, b, tol: float, norm_ws: bool = True) -> bool:
+# testing.equivalence options, set by run(): normalize_whitespace (collapse runs of
+# whitespace in text before comparing) and sort_unordered_results (sort result-set
+# rows before comparing unless a case says `ordered: true`). Both default on.
+_OPTS = {"normalize_whitespace": True, "sort_unordered_results": True}
+
+
+def _equal(a, b, tol: float, norm_ws: Optional[bool] = None) -> bool:
+    if norm_ws is None:
+        norm_ws = _OPTS["normalize_whitespace"]
     if a is None or b is None:
         return a is None and b is None
     if isinstance(a, numbers.Number) and isinstance(b, numbers.Number):
@@ -126,7 +134,10 @@ def _run_function_case(src, tgt, case: Dict[str, Any], tol: float):
         t_rows = _rows(tgt, case["target_sql"])
         src.rollback()
         tgt.rollback()
-        ok = _resultset_equal(s_rows, t_rows, tol, bool(case.get("ordered")))
+        ordered = case.get("ordered")
+        if ordered is None:
+            ordered = not _OPTS["sort_unordered_results"]
+        ok = _resultset_equal(s_rows, t_rows, tol, bool(ordered))
         return ok, {"source_rows": len(s_rows), "target_rows": len(t_rows),
                     "source_first": _str(s_rows[0]) if s_rows else None,
                     "target_first": _str(t_rows[0]) if t_rows else None}
@@ -183,6 +194,8 @@ def run(args) -> int:
     followup = fu.FollowUp(args.project)
     eq = (mig.get("testing") or {}).get("equivalence") or {}
     tol = float(eq.get("float_tolerance", 1e-9))
+    for k in _OPTS:
+        _OPTS[k] = bool(eq.get(k, True))
 
     ws = config.workspace_dir(args.project) / "03-validation"
     manifest_path = config.resolve_manifest(ws, "test-manifest", args.schema)

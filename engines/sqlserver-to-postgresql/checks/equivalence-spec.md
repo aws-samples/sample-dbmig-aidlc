@@ -7,12 +7,24 @@ The validation phase proves the converted target behaves like the source:
 **rolled back** afterward.
 
 ## 1. Data reconciliation (table level)
-- Row counts per table (`dbmig compare`) must match exactly.
-- Numeric aggregates compared within tolerance; hashing algorithms differ between
-  SQL Server (`CHECKSUM_AGG`) and PostgreSQL (`md5`), so prefer aggregate + keyed-sample
-  comparison for value-level equivalence (see reconcile.sql.tmpl).
-- `dbmig compare` does the keyed comparison (every row's values by primary key) when
-  `testing.equivalence.column_checksums` is true or with `--values full|sample`.
+
+`dbmig compare` does this, per `testing.equivalence.column_checksums`
+(`auto | full | sample | off`, default `auto`; `--values` overrides):
+
+| Check | Method | Pass condition |
+|---|---|---|
+| Row count | `COUNT(*)` per table on both sides | exact match |
+| Values | every row (or a sample spread over the key range) by primary key or NOT NULL unique key, column by column, in partitions compared in parallel (`dbmig.value_check`) | equal after normalisation (decimal scale, date vs timestamp, CHAR padding, LOB content, JSON, intervals); `''` vs NULL is a difference |
+| Comparison rules | per column in `03-validation/value-rules-<S>.yaml`: SQL per side or built-in comparators, for format-only differences or an accepted loss | as the rule says; the rule id is reported |
+
+A second path, `dbmig dms-validation prepare | import`, runs the same check as an AWS DMS
+validation-only task (no AWS calls by the toolkit; DMS cannot check every type, the command
+lists which).
+
+The templates in `reconcile.sql.tmpl` are manual aids only. The column checksum there uses
+different hash functions per engine (`CHECKSUM_AGG` on SQL Server, `md5` on PostgreSQL), so it detects change on
+one side between runs and is **not** comparable across engines; the numeric aggregates
+(MIN/MAX/AVG/SUM) are comparable within `float_tolerance`.
 
 ## 2. Function parity (same input → same return value)
 - SQL Server: `SELECT [schema].[fn](@a);`   PostgreSQL: `SELECT schema.fn(:a);`

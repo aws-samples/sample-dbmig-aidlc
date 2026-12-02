@@ -171,7 +171,10 @@ def _copy_unit(unit: Dict) -> Dict:
         for i, (sql, params) in enumerate(chunks):
             if i < done:
                 continue
-            rows = _prefetch_rows(source.fetch_iter(sql, params))
+            # Exact numbers where the driver offers them: python-oracledb returns
+            # fractional NUMBER values as float, which loses digits past ~15.
+            fetch = getattr(source, "fetch_iter_exact", source.fetch_iter)
+            rows = _prefetch_rows(fetch(sql, params))
             n = target.bulk_insert(tgt_schema, table.lower(), tgt_cols, rows)
             copied += n
             _save_state(wm, {"signature": signature, "done_chunks": i + 1,

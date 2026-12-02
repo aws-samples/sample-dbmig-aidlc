@@ -174,6 +174,12 @@ def collect(ws: Path) -> Dict[str, Any]:
         rr = _y(v / f"reconcile_report-{s}.yaml") or {}
         if rr.get("results"):
             reconcile[s] = list(rr["results"])
+            mm = (_y(v / f"value-mismatches-{s}.yaml") or {}).get("tables") or {}
+            for row in reconcile[s]:
+                t = str(row.get("table"))
+                row["_mismatches"] = list(mm.get(t) or [])
+                sql = v / "value-checks" / s.upper() / f"{t}.sql"
+                row["_check_sql"] = sql.read_text() if sql.exists() else None
     for o in objects:
         o["tests"] = [t["id"] for t in tests if t.get("object_id") == o["id"]]
 

@@ -72,7 +72,7 @@ orchestrator runs the phases with approval gates. Or drive the CLI:
 ./dbmig apply-schema    --schema dbo --project myproject --code
 ./dbmig migrate-data    --schema dbo --workers 8 --project myproject
 ./dbmig apply-schema    --schema dbo --project myproject --post-data
-./dbmig compare         --schema dbo --project myproject
+./dbmig compare         --schema dbo --project myproject   # row counts + values by key
 ./dbmig gen-tests       --schema dbo --project myproject
 ./dbmig run-tests       --schema dbo --project myproject
 ```

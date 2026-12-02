@@ -351,6 +351,22 @@ def _tests(d) -> str:
             ["Table", "Source rows", "Target rows", "Values", "Status"],
             [[r.esc(x.get("table")), r.esc(x.get("source_rows")), r.esc(x.get("target_rows")),
               r.esc(_values_cell(x)), badge(x.get("status"))] for x in rows]))
+        for x in rows:
+            mm, sql = x.get("_mismatches") or [], x.get("_check_sql")
+            if not mm and not sql:
+                continue
+            body = ""
+            if mm:
+                body += _table(["Key", "Column", "Kind", "Source", "Target", "Rule"],
+                               [[r.esc(m.get("key")), r.esc(m.get("column") or ""),
+                                 r.esc(m.get("kind")), r.esc(m.get("source", "")),
+                                 r.esc(m.get("target", "")), r.esc(m.get("rule", ""))]
+                                for m in mm])
+            if sql:
+                body += f"<pre class='code'><code>{r.esc(sql)}</code></pre>"
+            label = f"{len(mm)} mismatched row(s) recorded" if mm else "check SQL"
+            out.append(f"<details><summary>{r.esc(x.get('table'))}: {label}</summary>"
+                       f"{body}</details>")
     return "".join(out)
 
 
@@ -497,7 +513,11 @@ def _values_cell(row) -> str:
     if not st:
         return "not checked"
     if st == "match":
-        return f"match ({v.get('rows_compared', 0)} rows)"
+        how = " sample" if v.get("checked") == "sample" else ""
+        parts = f", {v.get('partitions_checked')} partition(s)" if v.get("partitions_checked") else ""
+        nc = f"; not compared: {', '.join(v['not_checked_columns'])}" if v.get("not_checked_columns") else ""
+        rules = f"; rules: {', '.join(v['rules'])}" if v.get("rules") else ""
+        return f"match ({v.get('rows_compared', 0)} rows{how}{parts}){nc}{rules}"
     if st == "skipped":
         return f"skipped: {v.get('reason')}"
     if st == "error":

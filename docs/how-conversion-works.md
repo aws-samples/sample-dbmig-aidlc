@@ -40,8 +40,10 @@ decisions come first in that context, with the highest precedence.
 # 6) Apply deferred foreign keys + triggers, now that the data is loaded
 ./dbmig apply-schema    --schema APP --project myproject --post-data
 
-# 7) Reconcile source vs target
+# 7) Reconcile source vs target: row counts + row values by key (partitioned, parallel;
+#    per-column rules in 03-validation/value-rules-APP.yaml)
 ./dbmig compare         --schema APP --project myproject
+#    optional second check with AWS DMS: ./dbmig dms-validation prepare | import
 
 # 8) Equivalence tests — Kiro generates cases from real data; run in a rolled-back txn
 ./dbmig gen-tests       --schema APP --project myproject

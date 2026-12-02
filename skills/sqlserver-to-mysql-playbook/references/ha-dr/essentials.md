@@ -8,7 +8,7 @@
 
 > **Reviewed for Aurora MySQL 8.4 and 3** (validated on 8.4.8 and 3.13.0, 2026-10-29): Storage limit 256 TiB (was 64 TiB), delayed replication only via binlog replicas (8.4 procedure name verified), Global Database and write forwarding, replica-lag views, failover clients.
 
-> **Content security review** (2026-11-18): the Global Database lag figure now cites the AWS documentation.
+> **Content security review** (2026-11-18, 2026-12-02): the Global Database lag and the failover figures now cite the AWS documentation.
 
 ## SQL Server
 
@@ -223,6 +223,8 @@ After creation, run reads/writes on the primary and read-only operations on the 
   forwarding**, controlled by `aurora_replica_read_consistency`.
 - Replica lag: `information_schema.replica_host_status` and the `AuroraReplicaLag` metric (verified
   present on both versions).
-- Failover: about 30 seconds or less; applications should use the AWS JDBC/Python wrappers or RDS
+- Failover: typically within 30 seconds, per the [Amazon Aurora MySQL Database Administrator's
+  Handbook](https://docs.aws.amazon.com/whitepapers/latest/amazon-aurora-mysql-db-admin-handbook/designing-for-fault-tolerance-and-quick-recovery.html)
+  (measure it for your workload); applications should use the AWS JDBC/Python wrappers or RDS
   Proxy to reconnect quickly, instead of relying on DNS TTLs alone.
 - Aurora multi-master (in older material) is retired; there is one writer per cluster.

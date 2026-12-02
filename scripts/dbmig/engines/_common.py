@@ -1,9 +1,54 @@
 """Shared helpers across target engines."""
 from __future__ import annotations
 
+import datetime as _dt
+import decimal as _decimal
+import json as _json
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 ApplySql = Callable[[Any, str], Tuple[bool, Optional[str]]]
+
+
+def _json_default(v: Any) -> Any:
+    if isinstance(v, _decimal.Decimal):
+        return int(v) if v == v.to_integral_value() else float(v)
+    if isinstance(v, (_dt.datetime, _dt.date, _dt.time)):
+        return v.isoformat()
+    if isinstance(v, (bytes, bytearray, memoryview)):
+        return bytes(v).hex()
+    raise TypeError(f"not JSON serializable: {type(v).__name__}")
+
+
+def json_text(value: Any) -> str:
+    """JSON text for a dict/list the source driver returned for a JSON column
+    (python-oracledb returns parsed JSON for a column with an IS JSON constraint),
+    so it can be written to a json/jsonb/text target column."""
+    return _json.dumps(value, ensure_ascii=False, default=_json_default)
+
+
+def is_interval_ym(value: Any) -> bool:
+    """python-oracledb ``IntervalYM(years, months)`` (Oracle INTERVAL YEAR TO MONTH)."""
+    return type(value).__name__ == "IntervalYM" and hasattr(value, "years") \
+        and hasattr(value, "months")
+
+
+def interval_ym_text(value: Any) -> str:
+    """ISO 8601 text for a year-month interval (``P3Y7M``, ``P-1Y-2M``), which a
+    PostgreSQL ``interval`` column accepts and a text column keeps readable."""
+    return f"P{int(value.years)}Y{int(value.months)}M"
+
+
+def needs_adapt(value: Any) -> bool:
+    return isinstance(value, (dict, list)) or is_interval_ym(value)
+
+
+def adapt_value(value: Any) -> Any:
+    """A source driver value the target driver cannot bind as-is, as text."""
+    if isinstance(value, (dict, list)):
+        return json_text(value)
+    if is_interval_ym(value):
+        return interval_ym_text(value)
+    return value
 
 
 def multipass_apply(apply_sql: ApplySql, conn, files: Sequence[Tuple[str, str]],

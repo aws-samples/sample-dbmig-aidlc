@@ -13,6 +13,8 @@ import contextlib
 
 from typing import Any, Iterable, List, Optional, Sequence, Tuple
 
+from ._common import adapt_value
+
 
 # ---- safe SQL construction ------------------------------------------------
 # Identifiers (database/table/column) cannot be passed as bound query
@@ -139,7 +141,8 @@ def copy_rows(conn, schema: str, table: str, columns: Sequence[str],
     it = iter(rows)
     with conn.cursor() as cur:
         while True:
-            chunk = [tuple(r) for r in itertools.islice(it, batch)]
+            chunk = [tuple(adapt_value(v) for v in r)
+                     for r in itertools.islice(it, batch)]
             if not chunk:
                 break
             cur.executemany(sql, chunk)
@@ -151,7 +154,7 @@ def copy_rows(conn, schema: str, table: str, columns: Sequence[str],
 # ---- adapter -------------------------------------------------------------
 
 from .. import connections as _connections  # noqa: E402
-from .base import TargetEngine  # noqa: E402
+from .base import TargetEngine, build_value_select, rule_term  # noqa: E402
 
 
 class MySQLEngine(TargetEngine):
@@ -206,14 +209,42 @@ class MySQLEngine(TargetEngine):
     def primary_key_columns(self, schema, table):
         return primary_key_columns(self.connection, schema, table)
 
-    def ordered_select_sql(self, schema, table, cols, order_by, limit=None):
-        sql = (f"SELECT {', '.join(_quote_ident(c) for c in cols)} "  # nosec B608
-               f"FROM {_qualified(schema, table)}")
-        if order_by:
-            sql += " ORDER BY " + ", ".join(_quote_ident(c) for c in order_by)
-        if limit:
-            sql += f" LIMIT {int(limit)}"
-        return sql
+    def value_select(self, schema, table, cols, keys, spec=None, limit=None, exprs=None):
+        exprs = exprs or {}
+        terms, rules = [], []
+        for c in cols:
+            if c in exprs:
+                rules.append(len(terms))
+                terms.append(rule_term(exprs[c], _quote_ident(c)))
+            else:
+                terms.append(_quote_ident(c))
+        return build_value_select(_qualified(schema, table), terms,
+                                  [_quote_ident(k) for k in keys], spec, limit,
+                                  style="format", limit_style="limit", rule_terms=rules)
+
+    def set_read_only(self):
+        """Make this session read-only (the value check runs user rule SQL)."""
+        self.execute("SET SESSION TRANSACTION READ ONLY")
+        self.commit()
+
+    def fetch_iter(self, sql, params=None, arraysize=5000):
+        """Stream rows through an unbuffered ``SSCursor``. pymysql's default cursor
+        buffers the whole result set in memory at ``execute``; ``SSCursor`` reads
+        rows from the socket as they are fetched. The connection must not run
+        another statement until the stream is finished (``compare`` reads one
+        stream per connection at a time)."""
+        import pymysql.cursors
+
+        cur = self.connection.cursor(pymysql.cursors.SSCursor)
+        try:
+            cur.execute(sql, params) if params else cur.execute(sql)
+            while True:
+                rows = cur.fetchmany(arraysize)
+                if not rows:
+                    break
+                yield from rows
+        finally:
+            cur.close()
 
     def reset_identity(self, schema, table):
         # Set AUTO_INCREMENT to MAX(col)+1 after a data load.

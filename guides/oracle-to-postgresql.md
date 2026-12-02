@@ -338,11 +338,32 @@ Prove the target behaves like the source, in two layers.
 ```bash
 ./dbmig compare --schema APP --project myproject
 ```
-Checks per-table row counts and, when `testing.equivalence.column_checksums` is true, every
-row's values by primary key (`--values full|sample|off` overrides) →
+Checks per-table row counts and row values by primary key, per
+`testing.equivalence.column_checksums` (`auto | full | sample | off`, default `auto`: every
+row up to 5,000,000 rows, a sample above; `--values` overrides) →
 `03-validation/reconcile_report-APP.yaml`. A value difference is reported with the first
-differing key and column. Mismatches are recorded to the follow-up log (silent mode) rather
-than aborting the run.
+differing key and column; all mismatched rows go to `value-mismatches-APP.yaml` and the SQL
+each table's check ran to `value-checks/APP/<TABLE>.sql`. Mismatches are recorded to the
+follow-up log (silent mode) rather than aborting the run.
+
+The check runs like AWS DMS data validation: partitions of `values.partition_size` rows
+(10,000) compared by `values.workers` processes (5); memory stays at about partition size × 2 ×
+workers rows whatever the table size. When two values differ only in format, or you accept a
+known loss (for example `TIMESTAMP(9)` kept as `timestamp(6)`), add a rule to
+`03-validation/value-rules-APP.yaml`:
+```yaml
+rules:
+  - id: ts-precision
+    match: {table: ORDERS, column: CREATED_AT}   # % wildcards allowed
+    compare: {timestamp_precision: 6}             # or: source/target SQL with ${column}
+    reason: target keeps microseconds
+```
+`compare` writes suggestions for known patterns to `value-rules-APP.proposed.yaml`; nothing
+there takes effect until you copy it into the rules file.
+
+Already running AWS DMS? `./dbmig dms-validation prepare` writes a DMS validation-only task
+(settings, table mappings with the same rules, the `aws dms` commands) and
+`./dbmig dms-validation import` reads its result into the same report.
 
 ### 7.2 Code equivalence — functions, procedures, packages (LLM-generated tests)
 
@@ -422,7 +443,10 @@ migrations/myproject/
 │   ├── migrate_report.yaml                 # rows copied per table
 │   └── _state/*.json                       # resume watermarks
 ├── 03-validation/
-│   ├── reconcile_report-APP.yaml           # row-count reconciliation
+│   ├── reconcile_report-APP.yaml           # row counts + value check per table
+│   ├── value-mismatches-APP.yaml           # mismatched rows (key, column, values)
+│   ├── value-rules-APP.yaml                # your comparison rules (optional)
+│   ├── value-checks/APP/*.sql              # the SQL each table's value check ran
 │   ├── test_prompts/APP/*.prompt.md        # test-gen prompts (Kiro reads these)
 │   ├── tests/APP/*.test.yaml               # test specs (Kiro writes these)
 │   ├── test-manifest.yaml                  # per-object test status
@@ -445,7 +469,8 @@ migrations/myproject/
 | `migrate-data` | Parallel data copy (COPY + resume) | `--schema`, `--workers`, `--batch-size`, `--tables`, `--exclude`, `--truncate` |
 | `gen-tests` | Sample real data + build test-gen prompts (Kiro writes specs) | `--schema`, `--project`, `--mode` |
 | `run-tests` | Run equivalence tests (txn+rollback); function/procedure parity | `--schema`, `--project`, `--mode` |
-| `compare` | Reconcile source vs target row counts | `--schema`, `--project`, `--tables`, `--mode` |
+| `compare` | Reconcile row counts and row values (partitioned, parallel) | `--schema`, `--project`, `--tables`, `--values auto\|full\|sample\|off`, `--partition-size`, `--workers`, `--redact`, `--mode` |
+| `dms-validation prepare\|import` | AWS DMS validation-only task files; import its results into the reconcile report | `--schema`, `--project`, `--tables`; import: `--stats`, `--task-id`, `--redact` |
 | `reset-identity` | Sync identity/serial/AUTO_INCREMENT counters to `MAX(key)` from the live catalog and verify; writes the cutover-runbook step (`04-operations/identity-reset-<S>.md`). Dry-run unless `--apply` | `--schema`, `--project`, `--target-schema`, `--tables`, `--apply` |
 | `mark` | Set manifest unit statuses (helper for the Kiro conversion loop) | `--schema`, `--project`, `--status`, `--code`/`--tests`, `--tables`, `--only-existing-output` |
 | `gate status\|approve\|reject` | Gate records in `project.yaml`: blockers, acknowledgements, staleness; record an approval/rejection | `--project`/`--dir`, `--ack KIND`, `--ack-all`, `--note`, `--reason`, `--approved-by`, `--via chat` |

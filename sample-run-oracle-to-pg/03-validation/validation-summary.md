@@ -1,10 +1,12 @@
 # Validation summary — DEMO → demo (Aurora PostgreSQL 18.6)
 
+> This sample run was recorded before `compare` checked row values: its `reconcile_report` holds row counts only. Re-run `./dbmig compare` on your own run to get the value check (`testing.equivalence.column_checksums: auto` by default).
+
 | Check | Result |
 |---|---|
 | Data load (`migrate-data`) | 199 rows, 14 tables |
 | Post-data (FKs + trigger) | **7/7** applied |
-| Reconcile (`compare`) | **14/14** tables match (row count + column checksums) |
+| Reconcile (`compare`) | **14/14** tables match (row counts) |
 | Equivalence tests (`run-tests`) | **58/58** on the first run, 15 objects |
 | Identity (`reset-identity`) | **12/12** identity columns safe |
 

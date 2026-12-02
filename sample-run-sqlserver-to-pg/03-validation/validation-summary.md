@@ -1,10 +1,12 @@
 # Validation summary — dbo → dbo (Aurora PostgreSQL 18.6)
 
+> This sample run was recorded before `compare` checked row values: its `reconcile_report` holds row counts only. Re-run `./dbmig compare` on your own run to get the value check (`testing.equivalence.column_checksums: auto` by default).
+
 | Check | Result |
 |---|---|
 | Data load | 2,963 rows, 20 tables |
 | Post-data (FKs + triggers) | 6/6 |
-| Reconcile | **20/20** match |
+| Reconcile | **20/20** match (row counts) |
 | Equivalence tests | **69/69** on the first run (68 carried cases + r4, a full result-set comparison of `uspgetbillofmaterials(609, '2011-01-01')`: 3 rows × 8 columns, recursion depth 2) |
 | Identity | 14/14 safe |
 

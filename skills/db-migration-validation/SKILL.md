@@ -47,16 +47,60 @@ error-retry loop applies. This is a **gated** target write — confirm before ru
 ```bash
 ./dbmig compare --schema <S> --project <P>
 ```
-Compares row counts and, when `testing.equivalence.column_checksums` is true (or with
-`--values full|sample`), the value of every column in every row, keyed by the primary key.
+Compares row counts and the value of every column, keyed by the primary key (or a NOT NULL
+unique key), per `testing.equivalence.column_checksums` (`auto | full | sample | off`, default
+`auto`; `--values` overrides it for one run). `auto` checks every row of tables up to
+`testing.equivalence.values.auto_full_max_rows` (default 5,000,000) and a sample of
+`sample_rows_per_table` rows, spread across the key range, of larger ones; the summary and the
+gate list tables matched on a sample only, so say so in the gate summary.
+
+The check works like AWS DMS data validation: tables are split into partitions of
+`values.partition_size` rows (default 10,000) compared by `values.workers` processes
+(default 5; `--partition-size`, `--workers`). A single numeric key is split into key ranges read
+on both sides; text, date and composite keys are cut on the source and looked up on the target
+by key, so collation order never matters. Memory stays at about partition size × 2 × workers
+rows. Mismatched keys are re-read once before they count; a table stops at
+`values.table_failure_max` mismatches (`suspended`).
+
 Values are normalised first (decimal scale, date vs timestamp, LOB content, fixed CHAR
-padding); a source NULL against a target `''` is reported as `empty_string_vs_null`, not
-treated as equal. A value difference sets the table to `mismatch` with the first differing
-key and column and logs a `value_mismatch` follow-up, which only a later FULL value check
-closes. Tables without a primary key, or with a text key above the map cap, match on row
-counts only: they are reported `values: skipped` and listed as a validation gate warning;
-carry them into the gate summary. Target columns are assumed to be the source names
-lower-cased, as `migrate-data` writes them.
+padding, JSON formatting); a source NULL against a target `''` is reported as
+`empty_string_vs_null`, not treated as equal. A value difference sets the table to `mismatch`
+and logs a `value_mismatch` follow-up, which only a later FULL value check closes. Tables
+without a usable key, or whose target lacks a column of the same (lower-cased) name, match on
+row counts only: they are reported `values: skipped` with the reason and listed as a
+validation gate warning; carry them into the gate summary.
+
+**Comparison rules.** When values differ only in format, or the user accepts a known loss
+(e.g. `TIMESTAMP(9)` kept as `timestamp(6)`), the user writes a rule in
+`03-validation/value-rules-<S>.yaml` (format in `scripts/dbmig/value_rules.py`): SQL per side
+with `${column}` (like DMS `override-validation-function`), or built-in comparators
+(`numeric_scale`, `timestamp_precision`, `float_tolerance`, `trim`, `case_insensitive`,
+`empty_string_as_null`, `ignore`). `compare` writes suggestions for known patterns to
+`value-rules-<S>.proposed.yaml`; **never copy a proposal into the rules file yourself** —
+accepting a difference is the user's decision (ask, show the proposal and the affected rows).
+Changing the rules file after approval makes the validation gate stale.
+
+Outputs: `reconcile_report-<S>.yaml` (per table), `value-mismatches-<S>.yaml` (the mismatched
+rows; `--redact` keeps key, column and kind only), `value-checks/<S>/<TABLE>.sql` (the SQL each
+check runs, for the user to read).
+
+**Second path — AWS DMS validation-only task** (offer it when `testing.data_load: dms`, or when
+the user wants DMS to check, e.g. from inside the VPC or with CDC re-validation later):
+```bash
+./dbmig compare --schema <S> --project <P> --values off          # row counts first
+./dbmig dms-validation prepare --schema <S> --project <P>        # writes the task files
+#   the USER runs the aws dms commands in 03-validation/dms-validation/<S>/README.md
+./dbmig dms-validation import --schema <S> --project <P> --stats <table-statistics.json> --task-id <id>
+```
+`prepare` writes `task-settings.json` (validation-only, same partition / thread / limit / LOB
+settings as `compare`), `table-mappings.json` (schema rename, lower-case tables and columns,
+SQL rules from `value-rules-<S>.yaml` as `override-validation-function`) and a README with the
+prerequisites and commands. The toolkit makes no AWS calls; the DMS task **writes the
+`awsdms_control` schema to the target**, so treat starting it as a gated target write and get
+the user's go-ahead. `import` puts the result into the same `values` block
+(`strategy: dms`). DMS cannot check LONG / LONG RAW columns, RAW/BLOB keys or tables without a
+key (`prepare` lists them; `import` reports them `skipped`, use `compare` for them), and it
+compares JSON as text (jsonb key order shows as a difference).
 Writes `03-validation/reconcile_report-<S>.yaml`. Mismatches are logged to the follow-up file
 (silent) or surfaced (interactive). Do not write your own row comparison script; extend
 `compare` if something is missing.

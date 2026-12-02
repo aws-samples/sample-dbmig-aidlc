@@ -92,8 +92,8 @@ the XML DML trigger `iuPerson`, the XML schema collections, and the indexed-view
 
 | Schema | Rows loaded | Secondary objects dropped / restored | `compare` | `run-tests` |
 |---|---|---|---|---|
-| PERSON | 141,250 | 23 / 23 | 13/13 tables match | 3/3 |
-| HUMANRESOURCES | 934 | 13 / 13 | 6/6 tables match | 16/16 |
+| PERSON | 141,250 | 23 / 23 | 13/13 tables match (row counts) | 3/3 |
+| HUMANRESOURCES | 934 | 13 / 13 | 6/6 tables match (row counts) | 16/16 |
 
 VERIFY sign-off: PERSON 15 verified / 5 failed (the XML indexes, not on the target);
 HUMANRESOURCES 8 verified. Details: `03-validation/validation-summary.md`.

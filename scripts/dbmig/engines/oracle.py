@@ -5,6 +5,7 @@ Uses an open ``oracledb`` (thin-mode) connection. DDL is extracted with
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import _common
@@ -233,6 +234,42 @@ def primary_key_columns(conn, schema: str, table: str) -> List[str]:
         cur.close()
 
 
+def unique_key_columns(conn, schema: str, table: str) -> List[str]:
+    """Columns of the first UNIQUE constraint whose columns are all NOT NULL (a
+    usable row key when the table has no primary key), else []."""
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """
+            SELECT c.constraint_name, cc.column_name
+            FROM all_constraints c
+            JOIN all_cons_columns cc
+              ON c.owner = cc.owner AND c.constraint_name = cc.constraint_name
+            JOIN all_tab_columns tc
+              ON tc.owner = cc.owner AND tc.table_name = cc.table_name
+             AND tc.column_name = cc.column_name
+            WHERE c.owner = :o AND c.table_name = :t AND c.constraint_type = 'U'
+              AND c.status = 'ENABLED'
+              AND NOT EXISTS (
+                  SELECT 1 FROM all_cons_columns x
+                  JOIN all_tab_columns xt
+                    ON xt.owner = x.owner AND xt.table_name = x.table_name
+                   AND xt.column_name = x.column_name
+                  WHERE x.owner = c.owner AND x.constraint_name = c.constraint_name
+                    AND xt.nullable = 'Y')
+            ORDER BY c.constraint_name, cc.position
+            """,
+            o=schema.upper(), t=table.upper(),
+        )
+        rows = cur.fetchall()
+    finally:
+        cur.close()
+    if not rows:
+        return []
+    first = rows[0][0]
+    return [col for name, col in rows if name == first]
+
+
 def table_columns(conn, schema: str, table: str) -> List[Tuple[str, str]]:
     """Return [(column_name, data_type)] in column order."""
     cur = conn.cursor()
@@ -251,6 +288,25 @@ def table_columns(conn, schema: str, table: str) -> List[Tuple[str, str]]:
         cur.close()
 
 
+_TS_PRECISION_RE = re.compile(r"TIMESTAMP\((\d)\)")
+
+
+def read_term(col: str, data_type: str) -> str:
+    """SELECT-list term reading one column for data movement and the value check.
+
+    ``TIMESTAMP WITH [LOCAL] TIME ZONE`` is read as the same instant in UTC with an
+    explicit ``+00:00`` zone: python-oracledb returns these values without their
+    offset, so the plain column would be written to a ``timestamptz`` as if it were in
+    the toolkit's session time zone (shifted by the offset)."""
+    q = '"' + str(col).replace('"', '""') + '"'
+    t = str(data_type or "").upper()
+    if "TIME ZONE" in t:
+        m = _TS_PRECISION_RE.search(t)
+        p = m.group(1) if m else "6"
+        return f"FROM_TZ(CAST(SYS_EXTRACT_UTC({q}) AS TIMESTAMP({p})), '+00:00') AS {q}"
+    return q
+
+
 def virtual_columns(conn, schema: str, table: str) -> set:
     """Return the names of VIRTUAL (computed) columns for a table.
 
@@ -267,7 +323,10 @@ def virtual_columns(conn, schema: str, table: str) -> set:
         cur.execute(
             "SELECT column_name FROM all_tab_cols "
             "WHERE owner = :o AND table_name = :t "
-            "  AND virtual_column = 'YES' AND hidden_column = 'NO'",
+            "  AND virtual_column = 'YES' AND hidden_column = 'NO' "
+            # An XMLTYPE column stored as binary XML is flagged VIRTUAL too (its data
+            # lives in a hidden SYS_NC...$ BLOB), but it holds real data to move.
+            "  AND data_type <> 'XMLTYPE'",
             o=schema.upper(), t=table.upper(),
         )
         return {r[0] for r in cur.fetchall()}
@@ -552,7 +611,8 @@ def inventory(conn, schema: str) -> Dict[str, Any]:
 from numbers import Number as _Number  # noqa: E402
 
 from .. import connections as _connections  # noqa: E402
-from .base import CodeObject, ObjectUnit, SourceEngine, assert_identifier  # noqa: E402
+from .base import (CodeObject, ObjectUnit, SourceEngine, assert_identifier,  # noqa: E402
+                   build_value_select, rule_term)
 
 
 class OracleEngine(SourceEngine):
@@ -664,15 +724,29 @@ class OracleEngine(SourceEngine):
     def primary_key_columns(self, schema, table):
         return primary_key_columns(self.connection, schema, table)
 
+    def unique_key_columns(self, schema, table):
+        return unique_key_columns(self.connection, schema, table)
+
     def fetch_iter_exact(self, sql, params=None, arraysize=5000):
         """Stream rows with NUMBER fetched as ``Decimal``: python-oracledb returns
         fractional NUMBERs as float by default, which would compare inexactly."""
         import decimal
         import oracledb
 
+        import datetime as _dt
+
+        def _utc(v):
+            return v.replace(tzinfo=_dt.timezone.utc) if v is not None else v
+
         def _number_as_decimal(cursor, metadata):
             if metadata.type_code is oracledb.DB_TYPE_NUMBER:
                 return cursor.var(decimal.Decimal, arraysize=cursor.arraysize)
+            # read_term() reads time-zone columns as UTC ('+00:00'); the driver drops
+            # the offset, so mark the value as UTC for the target driver.
+            if metadata.type_code in (oracledb.DB_TYPE_TIMESTAMP_TZ,
+                                      oracledb.DB_TYPE_TIMESTAMP_LTZ):
+                return cursor.var(metadata.type_code, arraysize=cursor.arraysize,
+                                  outconverter=_utc)
             return None
 
         cur = self.connection.cursor()
@@ -688,18 +762,22 @@ class OracleEngine(SourceEngine):
         finally:
             cur.close()
 
-    def ordered_select_sql(self, schema, table, typed_cols, order_by, limit=None):
+    def value_select(self, schema, table, typed_cols, keys, spec=None, limit=None,
+                     exprs=None):
         # Same identifier handling as chunk_iterator: schema/table unquoted (catalog
         # folding), column names quoted. ROWNUM, not FETCH FIRST, so 11.2 works.
-        assert_identifier(schema, table, *order_by)
+        assert_identifier(schema, table, *keys)
         q = lambda c: '"' + str(c).replace('"', '""') + '"'  # noqa: E731
-        sql = (f"SELECT {', '.join(q(c) for c, _ in typed_cols)} "  # nosec B608
-               f"FROM {schema}.{table}")
-        if order_by:
-            sql += " ORDER BY " + ", ".join(q(c) for c in order_by)
-        if limit:
-            sql = f"SELECT * FROM ({sql}) WHERE ROWNUM <= {int(limit)}"  # nosec B608
-        return sql
+        exprs = exprs or {}
+        terms = [rule_term(exprs[c], q(c)) if c in exprs else read_term(c, t)
+                 for c, t in typed_cols]
+        return build_value_select(f"{schema}.{table}", terms, [q(k) for k in keys], spec,
+                                  limit, style="named", limit_style="rownum")
+
+    def key_scan_sql(self, schema, table, keys):
+        assert_identifier(schema, table, *keys)
+        ks = ", ".join(f'"{k}"' for k in keys)
+        return f"SELECT {ks} FROM {schema}.{table} ORDER BY {ks}"  # nosec B608
 
     def table_columns(self, schema, table):
         return table_columns(self.connection, schema, table)
@@ -715,8 +793,7 @@ class OracleEngine(SourceEngine):
         assert_identifier(schema, table, *pk_cols)
         # data_columns excludes VIRTUAL (computed) columns: they are derived on the
         # source and land in a GENERATED target column, which rejects writes.
-        cols = [c for c, _ in self.data_columns(schema, table)]
-        col_list = ", ".join(f'"{c}"' for c in cols) or "*"
+        col_list = ", ".join(read_term(c, t) for c, t in self.data_columns(schema, table)) or "*"
         base = f"SELECT {col_list} FROM {schema}.{table}"  # nosec B608
         if len(pk_cols) == 1:
             pk = pk_cols[0]

@@ -19,7 +19,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .. import connections as _connections
 from . import _common
-from .base import CodeObject, ObjectUnit, SourceEngine, assert_identifier
+from .base import (CodeObject, ObjectUnit, SourceEngine, assert_identifier,
+                   build_value_select, rule_term)
 
 
 def _lit(s: str) -> str:
@@ -180,14 +181,25 @@ class SQLServerEngine(SourceEngine):
     def primary_key_columns(self, schema: str, table: str) -> List[str]:
         return self._primary_key_columns(schema, table)
 
-    def ordered_select_sql(self, schema, table, typed_cols, order_by, limit=None):
-        assert_identifier(schema, table, *order_by)
-        top = f"TOP {int(limit)} " if limit else ""
-        sql = (f"SELECT {top}{_select_list(typed_cols)} "  # nosec B608
-               f"FROM {_q(schema)}.{_q(table)}")
-        if order_by:
-            sql += " ORDER BY " + ", ".join(_q(c) for c in order_by)
-        return sql
+    def value_select(self, schema, table, typed_cols, keys, spec=None, limit=None,
+                     exprs=None):
+        assert_identifier(schema, table, *keys)
+        exprs = exprs or {}
+        terms, rules = [], []
+        for c, t in typed_cols:
+            if c in exprs:
+                rules.append(len(terms))
+                terms.append(rule_term(exprs[c], _q(c)))
+            else:
+                terms.append(_select_term(c, t))
+        return build_value_select(f"{_q(schema)}.{_q(table)}", terms, [_q(k) for k in keys],
+                                  spec, limit, style="pyformat", limit_style="top",
+                                  row_in=False, rule_terms=rules)
+
+    def key_scan_sql(self, schema, table, keys):
+        assert_identifier(schema, table, *keys)
+        ks = ", ".join(_q(k) for k in keys)
+        return f"SELECT {ks} FROM {_q(schema)}.{_q(table)} ORDER BY {ks}"  # nosec B608
 
     def _primary_key_columns(self, schema: str, table: str) -> List[str]:
         assert_identifier(schema, table)
@@ -201,6 +213,30 @@ class SQLServerEngine(SourceEngine):
             f"  AND tc.TABLE_SCHEMA = {_lit(schema)} AND tc.TABLE_NAME = {_lit(table)} "
             "ORDER BY kcu.ORDINAL_POSITION")
         return [r[0] for r in rows]
+
+    def unique_key_columns(self, schema: str, table: str) -> List[str]:
+        """Columns of the first unfiltered unique index whose columns are all NOT
+        NULL (a usable row key when the table has no primary key), else []."""
+        assert_identifier(schema, table)
+        _, rows = self.fetch(
+            "SELECT i.name, c.name "  # nosec B608
+            "FROM sys.indexes i "
+            "JOIN sys.tables t ON i.object_id = t.object_id "
+            "JOIN sys.schemas s ON t.schema_id = s.schema_id "
+            "JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id "
+            "JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id "
+            f"WHERE s.name = {_lit(schema)} AND t.name = {_lit(table)} "
+            "  AND i.is_unique = 1 AND i.is_primary_key = 0 AND i.has_filter = 0 "
+            "  AND i.is_disabled = 0 AND ic.is_included_column = 0 "
+            "  AND NOT EXISTS (SELECT 1 FROM sys.index_columns ic2 "
+            "      JOIN sys.columns c2 ON c2.object_id = ic2.object_id AND c2.column_id = ic2.column_id "
+            "      WHERE ic2.object_id = i.object_id AND ic2.index_id = i.index_id "
+            "        AND c2.is_nullable = 1) "
+            "ORDER BY i.name, ic.key_ordinal")
+        if not rows:
+            return []
+        first = rows[0][0]
+        return [col for name, col in rows if name == first]
 
     def _row_count_estimate(self, schema: str, table: str) -> int:
         v = self.scalar(

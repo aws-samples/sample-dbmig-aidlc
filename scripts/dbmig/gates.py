@@ -429,6 +429,24 @@ def warnings(proj: Project, phase: str) -> List[str]:
             if skipped:
                 out.append(f"{s}: value check skipped for {len(skipped)} table(s), matched on "
                            f"row counts only: {_fmt(skipped)}")
+            sampled = [str(r.get("table")) for r in rows if isinstance(r, dict)
+                       and (r.get("values") or {}).get("checked") == "sample"
+                       and (r.get("values") or {}).get("status") == "match"]
+            if sampled:
+                out.append(f"{s}: {len(sampled)} table(s) matched on a value SAMPLE only "
+                           f"(compare --values full checks every row): {_fmt(sampled)}")
+            partial = [f"{r.get('table')} ({', '.join(r['values']['not_checked_columns'])})"
+                       for r in rows if isinstance(r, dict)
+                       and (r.get("values") or {}).get("not_checked_columns")]
+            if partial:
+                out.append(f"{s}: column(s) not compared (rule 'ignore' or lob: skip): "
+                           f"{_fmt(partial)}")
+            prefix = [f"{r.get('table')} ({', '.join(r['values']['prefix_only_columns']['columns'])})"
+                      for r in rows if isinstance(r, dict)
+                      and (r.get("values") or {}).get("prefix_only_columns")]
+            if prefix:
+                out.append(f"{s}: large-object column(s) compared on a prefix only "
+                           f"(values.lob): {_fmt(prefix)}")
     if phase == "app-inception":
         st = status(proj, "construction")
         if st != "approved":

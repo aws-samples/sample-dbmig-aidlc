@@ -175,12 +175,47 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--target-schema", dest="target_schema", default=None,
                    help="target schema/database name (default: the DMS SC target schema "
                         "recorded by import-dms-sc, else --schema lower-cased)")
-    p.add_argument("--values", choices=["full", "sample", "off"], default=None,
-                   help="also compare row values by primary key: full (every row), "
-                        "sample (first testing.sample_rows_per_table rows) or off "
-                        "(default: full when testing.equivalence.column_checksums "
-                        "is true, else off)")
+    p.add_argument("--values", choices=["auto", "full", "sample", "off"], default=None,
+                   help="compare row values by primary key: auto (every row up to "
+                        "testing.equivalence.values.auto_full_max_rows, a sample above), "
+                        "full (every row), sample (testing.sample_rows_per_table rows "
+                        "spread across the key range) or off (default: "
+                        "testing.equivalence.column_checksums, else auto)")
+    p.add_argument("--partition-size", dest="partition_size", type=int, default=None,
+                   help="rows per value-check partition (default: "
+                        "testing.equivalence.values.partition_size, else 10000)")
+    p.add_argument("--workers", type=int, default=None,
+                   help="parallel value-check processes (default: "
+                        "testing.equivalence.values.workers, else 5); each opens one "
+                        "source and one target connection")
+    p.add_argument("--redact", action="store_true",
+                   help="keep only key, column and kind of each mismatch (no values) in "
+                        "reports, the follow-up log and the recorded SQL binds")
     _add_mode(p)
+
+    # dms-validation (AWS DMS validation-only task: prepare files, import results)
+    p = sub.add_parser("dms-validation",
+                       help="AWS DMS validation-only task as a second value check: prepare "
+                            "the task files, or import its results into the reconcile report")
+    dsub = p.add_subparsers(dest="dms_action", required=True)
+    q = dsub.add_parser("prepare", help="write task-settings.json, table-mappings.json and "
+                                        "README.md (the aws dms commands); no AWS calls")
+    _add_common(q, tables=True)
+    q.add_argument("--target-schema", dest="target_schema", default=None,
+                   help="target schema/database (default as for compare)")
+    q.add_argument("--partition-size", dest="partition_size", type=int, default=None)
+    q.add_argument("--workers", type=int, default=None, help="DMS ThreadCount")
+    q = dsub.add_parser("import", help="read describe-table-statistics output and the "
+                                       "task's rows in awsdms_validation_failures_v1")
+    _add_common(q)
+    q.add_argument("--stats", required=True,
+                   help="JSON from `aws dms describe-table-statistics --output json`")
+    q.add_argument("--task-id", dest="task_id", default=None,
+                   help="task resource id (last part of the ARN; default: from --stats)")
+    q.add_argument("--target-schema", dest="target_schema", default=None)
+    q.add_argument("--redact", action="store_true",
+                   help="keep only key, column and kind of each failure")
+    _add_mode(q)
 
     # diff-target (reconcile DMS SC import against live target)
     p = sub.add_parser("diff-target",
@@ -485,6 +520,9 @@ def _dispatch(args) -> int:
     if cmd == "verify":
         from .commands import verify
         return verify.run(args)
+    if cmd == "dms-validation":
+        from .commands import dms_validation
+        return dms_validation.run(args)
     if cmd == "diff-target":
         from .commands import diff_target
         return diff_target.run(args)

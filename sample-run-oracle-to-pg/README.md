@@ -15,7 +15,7 @@ optional application-modernization module for the Spring Boot / JPA app `JavaBob
 | Inventory | 14 user tables, 30 indexes, 12 identity sequences, 5 functions, 5 procedures, 5 packages, 1 trigger; 4 `DR$` Oracle Text tables + 3 indexes **excluded automatically**; decision item `fulltext_redesign` raised |
 | Tables | **14/14** applied first pass (FK guard: no invented FKs — `ORDERS` has none in the source) |
 | Stored code | **15/15** first pass (5 packages converted spec+body as one unit, flattened to `<pkg>_<subprogram>`) |
-| Data | 199 rows; **14/14** tables reconcile; post-data FKs + trigger **7/7** |
+| Data | 199 rows; **14/14** tables reconcile (row counts; recorded before the value check); post-data FKs + trigger **7/7** |
 | Equivalence tests | **58/58** first run (write paths proven with real deltas; target behaviour differences from the PG 18 baseline covered; 4 `LOW_COVERAGE` objects reported separately) |
 | Identity | `reset-identity`: **12/12** identity columns safe (runbook step generated from the catalog) |
 | App | 18 files changed; builds; **boots with `ddl-auto=validate` first time**; full-text search verified via index scan; `LoadCoverImages` utility verified against the target |

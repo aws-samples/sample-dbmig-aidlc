@@ -74,7 +74,7 @@ orchestrator runs the phases with approval gates. Or drive the CLI:
 # Data + validation (foreign keys + triggers are deferred to --post-data, after the load)
 ./dbmig migrate-data    --schema APP --workers 8 --project myproject
 ./dbmig apply-schema    --schema APP --project myproject --post-data
-./dbmig compare         --schema APP --project myproject
+./dbmig compare         --schema APP --project myproject   # row counts + values by key
 ./dbmig gen-tests       --schema APP --project myproject
 ./dbmig run-tests       --schema APP --project myproject
 ```

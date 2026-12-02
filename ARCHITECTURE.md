@@ -268,7 +268,8 @@ migrations/<project>/
 ├── 02-construction/  prompts/ · ddl/ · manifest.yaml · apply_report.yaml · retries/
 │                     code_prompts/ · code/ · code-manifest.yaml
 ├── data/             migrate_report.yaml · _state/ (resume watermarks)
-├── 03-validation/    reconcile_report-<SCHEMA>.yaml · test_prompts/ · tests/ · equivalence-report-<SCHEMA>.yaml
+├── 03-validation/    reconcile_report-<SCHEMA>.yaml · value-mismatches-<SCHEMA>.yaml · value-rules-<SCHEMA>.yaml
+│                     value-checks/ · dms-validation/ · test_prompts/ · tests/ · equivalence-report-<SCHEMA>.yaml
 ├── 04-operations/    cutover-runbook.md · rollback-plan.md · monitoring.md
 └── follow-up.yaml    logged conversion/test failures awaiting human follow-up
 ```
@@ -284,6 +285,14 @@ on a mismatch. Types whose wire form is opaque to a generic COPY (SQL Server `hi
 `.ToString()`, `geography`/`geometry` → `.STAsText()`) are converted to portable text at read
 time. `--tables`/`--exclude` scope the set. It is for dev/test loads; production-scale movement
 hands off to **AWS DMS**.
+
+**Data reconciliation.** `compare` counts rows, then (per `testing.equivalence.column_checksums`)
+compares row values by key the way AWS DMS data validation does: `value_check.py` splits each
+table into partitions (numeric key ranges read on both sides; text, date and composite keys cut on
+the source and looked up on the target by key, so collation order never matters) and runs them in a
+process pool; `reconcile_values.py` normalises and compares; `value_rules.py` applies the user's
+per-column rules. Target reads use server-side cursors, so memory does not grow with table size.
+`dms-validation` prepares the same check as an AWS DMS validation-only task and imports its result.
 
 **Equivalence testing.** `gen-tests` samples **real** source rows and asks Kiro to write test
 specs (`.test.yaml`); `run-tests` executes each case on both engines **inside a transaction

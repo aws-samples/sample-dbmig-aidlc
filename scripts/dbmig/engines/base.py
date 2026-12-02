@@ -35,6 +35,113 @@ def assert_identifier(*names: str) -> None:
                 "(expected letters/digits/_/$/# starting with a letter or _)")
 
 
+# ---- key predicates for the value check (dbmig compare) ----------------------
+# A value-check query reads one partition of a table. ``spec`` says which rows:
+#   ("range", lo, hi)        single numeric key, lo <= k < hi
+#   ("between", after, upto) key tuples; after exclusive, upto inclusive; either None
+#   ("keys", [tuple, ...])   exactly these keys
+# Values are always bound; ``mark(value)`` registers one and returns its placeholder.
+
+def _key_gt(qkeys: Sequence[str], vals: Sequence[Any], mark) -> str:
+    """Row-value ``(k1, k2, ...) > (v1, v2, ...)`` written without row comparison
+    (Oracle and SQL Server have none): ``k1 > v1 OR (k1 = v1 AND k2 > v2) ...``."""
+    ors = []
+    for i in range(len(qkeys)):
+        terms = [f"{qkeys[j]} = {mark(vals[j])}" for j in range(i)]
+        terms.append(f"{qkeys[i]} > {mark(vals[i])}")
+        ors.append("(" + " AND ".join(terms) + ")")
+    return "(" + " OR ".join(ors) + ")"
+
+
+def key_predicate(qkeys: Sequence[str], spec: Optional[tuple], mark,
+                  row_in: bool = True) -> str:
+    """SQL predicate for a value-check partition ``spec`` over quoted key columns.
+    ``row_in``: the engine accepts ``(a, b) IN ((..), (..))`` (all but SQL Server)."""
+    if not spec:
+        return ""
+    kind = spec[0]
+    if kind == "range":
+        k = qkeys[0]
+        return f"{k} >= {mark(spec[1])} AND {k} < {mark(spec[2])}"
+    if kind == "between":
+        parts = []
+        if spec[1] is not None:
+            parts.append(_key_gt(qkeys, spec[1], mark))
+        if spec[2] is not None:
+            parts.append("NOT " + _key_gt(qkeys, spec[2], mark))
+        return " AND ".join(parts)
+    if kind == "keys":
+        keys = list(spec[1])
+        if len(qkeys) == 1:
+            return f"{qkeys[0]} IN (" + ", ".join(mark(k[0]) for k in keys) + ")"
+        if row_in:
+            return ("(" + ", ".join(qkeys) + ") IN ("
+                    + ", ".join("(" + ", ".join(mark(v) for v in k) + ")" for k in keys) + ")")
+        return "(" + " OR ".join(
+            "(" + " AND ".join(f"{q} = {mark(v)}" for q, v in zip(qkeys, k)) + ")"
+            for k in keys) + ")"
+    raise ValueError(f"unknown partition spec {kind!r}")
+
+
+class Binds:
+    """Collects bound values in an engine's paramstyle: ``named`` (Oracle ``:p0``),
+    ``pyformat`` (pytds ``%(p0)s``) or ``format`` (psycopg / pymysql ``%s``)."""
+
+    def __init__(self, style: str):
+        self.style = style
+        self.values: List[Any] = []
+
+    def __call__(self, value: Any) -> str:
+        i = len(self.values)
+        self.values.append(value)
+        if self.style == "named":
+            return f":p{i}"
+        if self.style == "pyformat":
+            return f"%(p{i})s"
+        return "%s"
+
+    @property
+    def params(self):
+        if self.style == "format":
+            return tuple(self.values)
+        return {f"p{i}": v for i, v in enumerate(self.values)}
+
+
+def build_value_select(table_sql: str, terms: Sequence[str], qkeys: Sequence[str],
+                       spec: Optional[tuple], limit: Optional[int], *, style: str,
+                       limit_style: str, row_in: bool = True,
+                       rule_terms: Sequence[int] = ()) -> Tuple[str, Any]:
+    """One value-check read: ``SELECT terms FROM table [WHERE partition] ORDER BY
+    keys`` cut to ``limit`` rows (``rownum`` / ``top`` / ``limit``). Returns
+    ``(sql, params)``; ``params`` is empty when nothing is bound.
+
+    ``rule_terms`` are positions of user-written rule expressions: with ``%s``-style
+    binds a literal ``%`` must be doubled (e.g. MySQL ``date_format(c, '%Y')``)."""
+    b = Binds(style)
+    where = key_predicate(qkeys, spec, b, row_in=row_in)
+    terms = list(terms)
+    if b.values and style in ("format", "pyformat"):
+        for i in rule_terms:
+            terms[i] = terms[i].replace("%", "%%")
+    top = f"TOP {int(limit)} " if (limit and limit_style == "top") else ""
+    sql = f"SELECT {top}{', '.join(terms)} FROM {table_sql}"  # nosec B608
+    if where:
+        sql += f" WHERE {where}"
+    if qkeys:
+        sql += " ORDER BY " + ", ".join(qkeys)
+    if limit and limit_style == "limit":
+        sql += f" LIMIT {int(limit)}"
+    if limit and limit_style == "rownum":
+        sql = f"SELECT * FROM ({sql}) WHERE ROWNUM <= {int(limit)}"  # nosec B608
+    return sql, (b.params if b.values else None)
+
+
+def rule_term(template: str, quoted_col: str) -> str:
+    """A rule expression with ``${column}`` replaced by the quoted column, aliased
+    back to the column so the result keeps its position and name."""
+    return f"({template.replace('${column}', quoted_col)}) AS {quoted_col}"
+
+
 # ---- engine-neutral data structures --------------------------------------
 
 # Order in which an object-unit's components are concatenated for the LLM prompt.
@@ -413,13 +520,20 @@ class SourceEngine(Engine, ABC):
         return [(name, typ) for name, typ in self.table_columns(schema, table)
                 if name.lower() not in virtual]
 
-    def ordered_select_sql(self, schema: str, table: str,
-                           typed_cols: List[Tuple[str, str]], order_by: List[str],
-                           limit: Optional[int] = None) -> str:
-        """SELECT of ``typed_cols`` from one table ordered by ``order_by`` (the
-        primary key), optionally cut to the first ``limit`` rows. Used by the
-        value check in ``dbmig compare``. Source engines override."""
-        raise NotImplementedError(f"{type(self).__name__} has no ordered_select_sql")
+    def value_select(self, schema: str, table: str, typed_cols: List[Tuple[str, str]],
+                     keys: List[str], spec: Optional[tuple] = None,
+                     limit: Optional[int] = None,
+                     exprs: Optional[Dict[str, str]] = None) -> Tuple[str, Any]:
+        """Value-check read of one partition (see ``key_predicate`` for ``spec``),
+        ordered by ``keys``, optionally cut to ``limit`` rows. ``exprs`` maps a column
+        to a user rule expression (``${column}`` placeholder). Returns
+        ``(sql, params)``. Source engines override."""
+        raise NotImplementedError(f"{type(self).__name__} has no value_select")
+
+    def key_scan_sql(self, schema: str, table: str, keys: List[str]) -> str:
+        """``SELECT keys FROM table ORDER BY keys`` (plans text/composite-key
+        partitions). Source engines override."""
+        raise NotImplementedError(f"{type(self).__name__} has no key_scan_sql")
 
     @abstractmethod
     def chunk_iterator(self, schema: str, table: str, pk_cols: List[str],
@@ -614,12 +728,22 @@ class TargetEngine(Engine, ABC):
         (need a manual source-value sync at cutover). Default: none."""
         return []
 
-    def ordered_select_sql(self, schema: str, table: str, cols: List[str],
-                           order_by: List[str], limit: Optional[int] = None) -> str:
-        """SELECT of ``cols`` from one target table ordered by ``order_by``,
-        optionally cut to the first ``limit`` rows (value check in ``compare``).
-        Target engines override."""
-        raise NotImplementedError(f"{type(self).__name__} has no ordered_select_sql")
+    def value_select(self, schema: str, table: str, cols: List[str], keys: List[str],
+                     spec: Optional[tuple] = None, limit: Optional[int] = None,
+                     exprs: Optional[Dict[str, str]] = None) -> Tuple[str, Any]:
+        """Value-check read of one partition of a target table (see
+        ``key_predicate``), ordered by ``keys``. Returns ``(sql, params)``. Target
+        engines override."""
+        raise NotImplementedError(f"{type(self).__name__} has no value_select")
+
+    def column_data_types(self, schema: str, table: str) -> Dict[str, str]:
+        """``{column_name (lower-case): data_type}`` from information_schema (e.g.
+        ``jsonb``, ``json``, ``numeric``). Works for PostgreSQL and MySQL."""
+        _, rows = self.fetch(
+            "SELECT column_name, data_type FROM information_schema.columns "
+            "WHERE table_schema = %s AND table_name = %s",
+            (schema, table))
+        return {str(r[0]).lower(): str(r[1]).lower() for r in rows}
 
     def target_columns(self, schema: str, table: str) -> List[str]:
         """Return the existing target table's column names (lower-cased, ordinal

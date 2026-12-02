@@ -85,16 +85,27 @@ testing:
   # Override per run with `migrate-data --method {toolkit,fdw}`.
   data_method: toolkit
   data_volume: sample          # full | sample
-  sample_rows_per_table: 1000  # also the window for `compare --values sample`
+  sample_rows_per_table: 1000  # also the sample size for `compare` (sample / auto)
   equivalence:
-    reconcile_row_counts: true
-    column_checksums: true      # compare checks every row's values by primary key
-    query_parity: true
-    function_parity: true
-    procedure_parity: true
-    float_tolerance: 1e-9
-    normalize_whitespace: true
-    sort_unordered_results: true
+    # compare always checks row counts.
+    # compare: check row values by primary key. auto | full | sample | off
+    #   auto   = every row for tables up to values.auto_full_max_rows, a sample above
+    #   full   = every row;  sample = sample_rows_per_table rows spread over the key range
+    #   off    = row counts only
+    # Per-column comparison rules: migrations/<project>/03-validation/value-rules-<S>.yaml
+    column_checksums: auto
+    values:
+      auto_full_max_rows: 5000000
+      partition_size: 10000     # rows per partition (like DMS PartitionSize)
+      workers: 5                # parallel processes (like DMS ThreadCount); 1 source + 1 target connection each
+      table_failure_max: 1000   # stop checking a table after this many mismatched rows
+      failure_max: 10000        # stop value checking for the run after this many in total
+      lob: full                 # full | skip | prefix:<KB>  (like DMS ValidationPartialLobSize)
+      redact: false             # true: reports keep key + column + kind only, no values
+    # run-tests (function / procedure equivalence) and the compare value check:
+    float_tolerance: 1e-9         # absolute difference allowed between floats
+    normalize_whitespace: true    # run-tests: collapse runs of whitespace in text results
+    sort_unordered_results: true  # run-tests: sort result-set rows unless a case says ordered: true
 
 # Cutover
 cutover:

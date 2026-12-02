@@ -1,5 +1,7 @@
 # Validation summary — PERSON + HUMANRESOURCES
 
+> This sample run was recorded before `compare` checked row values: its `reconcile_report` holds row counts only. Re-run `./dbmig compare` on your own run to get the value check (`testing.equivalence.column_checksums: auto` by default).
+
 ## Data load (framework loader, `migrate-data`)
 
 `pre-load-drop --apply` → `migrate-data` → `post-load-restore --apply`, per schema, into the
@@ -7,8 +9,8 @@ DMS SC target schemas `adventureworks_person` and `adventureworks_humanresources
 
 | Schema | Tables | Rows | Secondary objects dropped / restored | `compare` |
 |---|---|---|---|---|
-| PERSON | 13 | 141,250 | 23 / 23 (13 FK, 8 index, 2 trigger) | 13/13 match |
-| HUMANRESOURCES | 6 | 934 | 13 / 13 (6 FK, 5 index, 2 trigger) | 6/6 match |
+| PERSON | 13 | 141,250 | 23 / 23 (13 FK, 8 index, 2 trigger) | 13/13 match (row counts) |
+| HUMANRESOURCES | 6 | 934 | 13 / 13 (6 FK, 5 index, 2 trigger) | 6/6 match (row counts) |
 
 Source types handled: `hierarchyid` (loaded as its string form, e.g. `/1/1/`), `xml`,
 `geography` (PostGIS), `uniqueidentifier`, and `bit` into DMS SC's `numeric(1,0)` domain

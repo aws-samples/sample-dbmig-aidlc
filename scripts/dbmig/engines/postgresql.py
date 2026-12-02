@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from typing import Any, Iterable, List, Optional, Sequence, Tuple
 
+from ._common import adapt_value, needs_adapt
+
 
 # ---- safe SQL construction ------------------------------------------------
 # Identifiers (schema/table/column) cannot be passed as bound query parameters,
@@ -21,6 +23,10 @@ def _quote_ident(name: str) -> str:
 
 def _qualified(schema: str, table: str) -> str:
     return f"{_quote_ident(schema)}.{_quote_ident(table)}"
+
+
+# Counter for unique server-side cursor names (one connection per engine instance).
+_STREAM_IDS = [0]
 
 
 def build_create_schema_sql(schema: str) -> str:
@@ -262,6 +268,8 @@ def copy_rows(conn, schema: str, table: str, columns: Sequence[str],
             for row in rows:
                 if any(v is True or v is False for v in row):
                     row = [int(v) if (v is True or v is False) else v for v in row]
+                if any(needs_adapt(v) for v in row):
+                    row = [adapt_value(v) for v in row]
                 copy.write_row(row)
                 written += 1
     conn.commit()
@@ -271,7 +279,7 @@ def copy_rows(conn, schema: str, table: str, columns: Sequence[str],
 # ---- adapter -------------------------------------------------------------
 
 from .. import connections as _connections  # noqa: E402
-from .base import TargetEngine  # noqa: E402
+from .base import TargetEngine, build_value_select, rule_term  # noqa: E402
 
 
 class PostgreSQLEngine(TargetEngine):
@@ -315,14 +323,41 @@ class PostgreSQLEngine(TargetEngine):
     def primary_key_columns(self, schema, table):
         return primary_key_columns(self.connection, schema, table)
 
-    def ordered_select_sql(self, schema, table, cols, order_by, limit=None):
-        sql = (f"SELECT {', '.join(_quote_ident(c) for c in cols)} "  # nosec B608
-               f"FROM {_qualified(schema, table)}")
-        if order_by:
-            sql += " ORDER BY " + ", ".join(_quote_ident(c) for c in order_by)
-        if limit:
-            sql += f" LIMIT {int(limit)}"
-        return sql
+    def value_select(self, schema, table, cols, keys, spec=None, limit=None, exprs=None):
+        exprs = exprs or {}
+        terms, rules = [], []
+        for c in cols:
+            if c in exprs:
+                rules.append(len(terms))
+                terms.append(rule_term(exprs[c], _quote_ident(c)))
+            else:
+                terms.append(_quote_ident(c))
+        return build_value_select(_qualified(schema, table), terms,
+                                  [_quote_ident(k) for k in keys], spec, limit,
+                                  style="format", limit_style="limit", rule_terms=rules)
+
+    def set_read_only(self):
+        """Make this session read-only (the value check runs user rule SQL). Committed
+        at once: a SET inside a transaction that is later rolled back would revert."""
+        self.execute("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY")
+        self.commit()
+
+    def fetch_iter(self, sql, params=None, arraysize=5000):
+        """Stream rows through a server-side (named) cursor. psycopg's default
+        client-side cursor pulls the whole result set into memory at ``execute``;
+        a named cursor fetches ``arraysize`` rows per round trip instead."""
+        _STREAM_IDS[0] += 1
+        cur = self.connection.cursor(name=f"dbmig_stream_{_STREAM_IDS[0]}")
+        try:
+            cur.itersize = arraysize
+            cur.execute(sql, params) if params else cur.execute(sql)
+            while True:
+                rows = cur.fetchmany(arraysize)
+                if not rows:
+                    break
+                yield from rows
+        finally:
+            cur.close()
 
     def reset_identity(self, schema, table):
         # Advance each identity/serial sequence so the next generated key is

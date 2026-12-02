@@ -37,11 +37,7 @@ testing:
   data_volume: full
   sample_rows_per_table: 1000
   equivalence:
-    reconcile_row_counts: true
-    column_checksums: true
-    query_parity: true
-    function_parity: true
-    procedure_parity: true
+    column_checksums: auto
     float_tolerance: 1e-9
     normalize_whitespace: true
     sort_unordered_results: true
