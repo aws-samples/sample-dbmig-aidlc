@@ -169,7 +169,7 @@ Rejoin the standard flow:
 
 ```bash
 ./dbmig compare    --schema <S> --project <P>        # row reconciliation
-./dbmig gen-tests  --schema <S> --project <P>        # Kiro writes equivalence specs
+./dbmig gen-tests  --schema <S> --project <P>        # the AI assistant writes equivalence specs
 ./dbmig run-tests  --schema <S> --project <P>        # same input -> same result
 ```
 

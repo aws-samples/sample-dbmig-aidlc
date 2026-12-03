@@ -18,7 +18,7 @@ The `dbmig` toolkit (`scripts/dbmig/`) connects to databases using **Python driv
 - It does **not** require AWS SCT or AWS DMS to function for connectivity, inventory, schema apply, data copy, reconcile, or tests. (SCT/DMS remain valid AWS-managed alternatives and are documented in the playbook for production-scale workflows.)
 
 ## Relationship to the playbook tools
-- **AWS SCT** (see `aws-sct.md`, `action-code.md`) is the AWS GUI conversion tool. In the dbmig framework, **Kiro performs the schema/code conversion** via the construction skill; the SCT action-code index is injected as **reference context** only, not executed.
+- **AWS SCT** (see `aws-sct.md`, `action-code.md`) is the AWS GUI conversion tool. In the dbmig framework, **the AI assistant performs the schema/code conversion** via the construction skill; the SCT action-code index is injected as **reference context** only, not executed.
 - **AWS DMS** (see `aws-dms.md`) is the recommended path for production-scale data movement; dbmig's built-in `migrate-data` (PyMySQL/pytds-based) is intended for dev/test loads and reconciliation, and the framework hands off to DMS for production.
 - The Aurora/RDS feature pages (RDS Proxy, Serverless, Backtrack, Parallel Query, RDS on Outposts) are **target-side capabilities** — informational for planning the Aurora MySQL target, with no bearing on how dbmig connects.
 

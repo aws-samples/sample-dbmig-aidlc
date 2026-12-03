@@ -5,7 +5,7 @@ after a fix never re-triggers "already exists" on previously-applied objects.
 
 Error-retry loop (minimizes human-in-the-loop): when a unit fails to apply, the
 PostgreSQL error is captured and a **remediation prompt** is written for that unit
-(the original conversion prompt + the failed DDL + the exact error). Kiro
+(the original conversion prompt + the failed DDL + the exact error). The AI assistant
 re-converts the unit from that prompt, then apply-schema is re-run. This repeats
 up to ``llm.max_retries`` attempts per unit:
 
@@ -187,7 +187,7 @@ def run(args) -> int:
                      "exhausted) — skipped; resolve manually then re-run")
     if missing:
         console.warn(f"{missing} unit(s) not yet converted (no output file) — "
-                     "have Kiro convert them first")
+                     "have the AI assistant convert them first")
     if not work:
         if fk_violations:
             console.err("FK_GUARD: nothing applied — fix the held-back unit(s) above, "
@@ -200,7 +200,8 @@ def run(args) -> int:
         console.ok("nothing to apply (all units already applied)")
         return 0
 
-    schema = manifest.get("schema", args.schema or "").lower()
+    src_schema = manifest.get("schema", args.schema or "")
+    schema = config.target_schema_for(src_schema, args.project) if src_schema else ""
 
     if getattr(args, "dry_run", False):
         console.heading(f"DRY RUN — {phase_label}: {len(work)} unit(s) would be applied"
@@ -240,8 +241,9 @@ def run(args) -> int:
                         f"apply reported {len(applied_names)} unit(s) applied, but NONE of "
                         f"their tables exist in target schema '{schema}'. The DDL is almost "
                         f"certainly qualified with a different schema/database (e.g. the "
-                        f"connection's database name). The target schema is derived from the "
-                        f"SOURCE schema, lower-cased: qualify objects with '{schema}'.")
+                        f"connection's database name). The target schema comes from "
+                        f"scope.target_schemas, else the SOURCE schema lower-cased: qualify "
+                        f"objects with '{schema}'.")
                 elif not unknown and missing:
                     misplaced_warning = (
                         f"{len(missing)} applied unit(s) have no table in target schema "

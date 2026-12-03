@@ -43,7 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="dbmig",
         description="AI-DLC database migration toolkit. "
-                    "Schema conversion is LLM-driven by Kiro; all other steps run "
+                    "Schema conversion is LLM-driven by the AI assistant; all other steps run "
                     "standalone via Python drivers (oracledb / python-tds / psycopg / "
                     "PyMySQL). Supported pairs: Oracle and SQL Server -> PostgreSQL and MySQL.",
     )
@@ -81,7 +81,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     # convert-schema
     p = sub.add_parser("convert-schema",
-                       help="extract object-units + build conversion prompts (Kiro converts)")
+                       help="extract object-units + build conversion prompts (the AI assistant converts)")
     _add_common(p, tables=True)
 
     # convert-code
@@ -107,7 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     # gen-tests
     p = sub.add_parser("gen-tests",
-                       help="prepare equivalence-test generation from real data (Kiro writes specs)")
+                       help="prepare equivalence-test generation from real data (the AI assistant writes specs)")
     _add_common(p)
     _add_mode(p)
 

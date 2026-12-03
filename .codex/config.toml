@@ -1,0 +1,6 @@
+# Codex CLI project settings for dbmig-aidlc (loaded when you trust this folder).
+# ./dbmig connects to your source and target databases (and AWS Secrets Manager), so the
+# workspace-write sandbox needs outbound network access. File writes stay limited to the
+# workspace; Codex still asks before commands that leave the sandbox.
+[sandbox_workspace_write]
+network_access = true

@@ -18,12 +18,12 @@ The framework has two cooperating parts:
 - **`dbmig` Python package** (`scripts/dbmig/`) — does all the deterministic work
   (connect, inventory, extract, apply, copy data, reconcile). Runs standalone with Python
   drivers; **no `sqlplus`/`psql` needed**.
-- **Kiro skills** (`skills/`) — drive the AI-DLC lifecycle and **perform the schema
-  conversion itself**. The LLM is Kiro: `dbmig` prepares prompt bundles, Kiro converts them
+- **Skills** (`skills/`) — drive the AI-DLC lifecycle and **perform the schema
+  conversion itself**. The LLM is the AI assistant: `dbmig` prepares prompt bundles, the AI assistant converts them
   to PostgreSQL DDL, `dbmig` applies them.
 
-You can run the whole thing **conversationally through Kiro** (recommended) or **drive the
-`dbmig` CLI yourself** and only hand the conversion step to Kiro. Both are covered below.
+You can run the whole thing **conversationally through your AI assistant** (recommended) or **drive the
+`dbmig` CLI yourself** and only hand the conversion step to the AI assistant. Both are covered below.
 
 ---
 
@@ -100,7 +100,6 @@ target:
   database: ${PG_DATABASE}
   username: ${PG_USER}
   password: ${PG_PASSWORD}
-  default_schema: public
   sslmode: require
 ```
 
@@ -115,17 +114,17 @@ export PG_HOST=mydb.cluster-xxxx.us-west-2.rds.amazonaws.com PG_DATABASE=appdb \
 ### migration-config.yaml
 
 Set the schema(s), strategy, and conversion/testing options. The conversion is performed by
-Kiro (`llm.provider: kiro`) — no API keys are needed.
+the AI assistant (`llm.provider: handoff`) — no API keys are needed.
 
 ```yaml
 project: myproject
 scope:
   schemas: [APP]
+  # target_schemas: {APP: app_v2}   # optional; default = the source name in lower case
 strategy:
   mode: full                 # schema_only | data_only | full
-  identifier_case: lower_case
 llm:
-  provider: kiro             # Kiro converts; dbmig makes no API calls
+  provider: handoff          # the AI assistant converts; dbmig makes no API calls
   batch_row_threshold: 100000
   batch_max_units: 5
 testing:
@@ -172,20 +171,20 @@ This is the right place to encode decisions so conversions stay consistent acros
 
 ## 5. Run the migration
 
-### Option A — Conversationally through Kiro (recommended)
+### Option A — Conversationally through your AI assistant (recommended)
 
-In Kiro, say:
+In your AI assistant, say:
 
 > "Start a database migration from Oracle to PostgreSQL."
 
 The **`db-migration-orchestrator`** skill takes over: it runs the intake interview, tests
 connectivity, and walks you through the four phases, stopping at a **human approval gate**
-after each. Kiro runs the `dbmig` commands for you and performs the conversion step itself.
-Approve each phase to advance; Kiro records each approval in `project.yaml`
+after each. The AI assistant runs the `dbmig` commands for you and performs the conversion step itself.
+Approve each phase to advance; the AI assistant records each approval in `project.yaml`
 (`./dbmig gate approve … --via chat`) and can open the review site (`./dbmig review --open`).
 
 Prefer to answer everything up front? Say *"start an Oracle to PostgreSQL migration with a
-questionnaire"*: Kiro writes `migrations/<project>/00-intake/questionnaire.md` (connections,
+questionnaire"*: The AI assistant writes `migrations/<project>/00-intake/questionnaire.md` (connections,
 scope, and Oracle → PostgreSQL conversion policies such as `''`/NULL handling, NUMBER mapping,
 packages, Oracle Text), waits until you have filled it in, and asks only about missing or
 "Other" answers. See [docs/questionnaire.md](../docs/questionnaire.md).
@@ -202,12 +201,12 @@ The full pipeline, phase by phase:
 
 # Phase 2 — Construction: extract object-units + build prompt bundles
 ./dbmig convert-schema  --schema APP --project myproject
-#   ↳ now have Kiro convert each prompt bundle (see 5.1 below)
+#   ↳ now have the AI assistant convert each prompt bundle (see 5.1 below)
 ./dbmig apply-schema    --schema APP --project myproject
 
 #   PL/SQL code objects — separate pass
 ./dbmig convert-code    --schema APP --project myproject
-#   ↳ Kiro converts the code prompts
+#   ↳ the AI assistant converts the code prompts
 ./dbmig apply-schema    --schema APP --project myproject --code
 ./dbmig gate approve    construction --project myproject
 
@@ -227,7 +226,7 @@ Each gate is recorded in `migrations/myproject/project.yaml`; `gate status` list
 blocks it (and goes **stale** when approved artifacts change). Open decisions (`./dbmig
 decision list --open`) block their gate until answered with `./dbmig decision answer`.
 
-#### 5.1 The conversion hand-off (how Kiro converts)
+#### 5.1 The conversion hand-off (how the AI assistant converts)
 
 `convert-schema` does **not** call an LLM. It writes, under
 `migrations/myproject/02-construction/`:
@@ -237,18 +236,18 @@ decision list --open`) block their gate until answered with `./dbmig decision an
   injected as context.
 - `manifest.yaml` — one row per unit: `name, prompt_file, output_file, status: pending`.
 
-Then **Kiro** (via the `db-migration-construction` skill) does the conversion: for each
+Then **the AI assistant** (via the `db-migration-construction` skill) does the conversion: for each
 `pending` unit it reads the prompt, writes PostgreSQL DDL to the unit's
 `ddl/<schema>/<table>.sql`, and sets `status: converted`. `apply-schema` then applies all
 converted DDL to the target.
 
-If you are driving the CLI manually, ask Kiro: *"convert the pending units in
+If you are driving the CLI manually, ask the AI assistant: *"convert the pending units in
 migrations/myproject/02-construction"* — it follows the construction skill.
 
 #### 5.2 What "object-unit" means
 
 Conversion is **holistic**, not layer-by-layer. Each unit is a table **with** its indexes,
-constraints (PK/UK/FK/CHECK), DML triggers, comments, and grants — so Kiro can make
+constraints (PK/UK/FK/CHECK), DML triggers, comments, and grants — so the AI assistant can make
 whole-table decisions (e.g. the right index type given a constraint). Small tables are
 batched into one prompt to reduce round-trips; large tables get their own.
 
@@ -284,14 +283,14 @@ instead of stopping for a human:
 1. The exact PostgreSQL error is captured to `apply_report.yaml`, and a **remediation
    prompt** is written to `02-construction/retries/<SCHEMA>/<unit>.retry.md` — the original
    conversion prompt **plus the failed DDL plus the error**.
-2. The command prints **`RETRY_AVAILABLE`**. Kiro reads each remediation prompt, produces
+2. The command prints **`RETRY_AVAILABLE`**. The AI assistant reads each remediation prompt, produces
    **corrected** DDL, overwrites the unit's `.sql`, and `apply-schema` runs again.
 3. This repeats up to **`llm.max_retries`** attempts per unit (default 3, set in
    `migration-config.yaml`; override per run with `--max-retries N`).
 4. A unit that still fails after the cap is marked **`needs_human`** and the command prints
    **`MAX_RETRIES_EXHAUSTED`** — only then is human review needed.
 
-So in normal operation Kiro self-heals failed conversions within the retry budget; you only
+So in normal operation the AI assistant self-heals failed conversions within the retry budget; you only
 get pulled in for the genuinely hard cases. Target a single unit while iterating with
 `--tables ORDERS`. The manifest tracks `status` (`applied`/`failed`/`needs_human`),
 `attempts`, and `last_error` per unit.
@@ -368,13 +367,13 @@ Already running AWS DMS? `./dbmig dms-validation prepare` writes a DMS validatio
 ### 7.2 Code equivalence — functions, procedures, packages (LLM-generated tests)
 
 This proves *same input → same return value* (functions) and *same input → same net effect*
-(procedures), using **test cases Kiro generates from real data**, executed **inside a
+(procedures), using **test cases the AI assistant generates from real data**, executed **inside a
 transaction that is rolled back** (representative but non-destructive).
 
 ```bash
 # 1) Prepare: extract callables + sample REAL rows + build test-gen prompts
 ./dbmig gen-tests  --schema APP --project myproject
-#    ↳ Kiro writes a test spec (.test.yaml) per object to 03-validation/tests/APP/,
+#    ↳ the AI assistant writes a test spec (.test.yaml) per object to 03-validation/tests/APP/,
 #      using real sampled values; sets status 'generated' in test-manifest.yaml
 # 2) Run: execute each case on source + target in a rolled-back transaction, compare
 ./dbmig run-tests  --schema APP --project myproject
@@ -382,14 +381,14 @@ transaction that is rolled back** (representative but non-destructive).
 
 - **Functions**: the call runs on both engines and the return value is compared (with
   `testing.equivalence.float_tolerance` / whitespace normalization).
-- **Procedures**: Kiro chooses **probe queries** that capture the procedure's effect; the
+- **Procedures**: The AI assistant chooses **probe queries** that capture the procedure's effect; the
   runner snapshots each probe **before and after** the call on each engine and compares the
   **delta** — so the net effect must match even though nothing is returned.
 - Results → `03-validation/equivalence-report-APP.yaml` (+ `.md`).
 - *Caveat*: a procedure that issues its own `COMMIT` can't be rolled back — test those only
   against a disposable target.
 
-Or just ask Kiro: *"run the validation phase for myproject"* and it drives gen-tests → spec
+Or just ask the AI assistant: *"run the validation phase for myproject"* and it drives gen-tests → spec
 generation → run-tests for you.
 
 ### 7.3 Run modes & the follow-up log
@@ -411,7 +410,7 @@ Each follow-up item records the phase, kind (`conversion_failure`, `data_mismatc
 
 ## 8. Cutover and operations
 
-Use the **`db-migration-operations`** skill (ask Kiro: *"plan cutover for myproject"*) to
+Use the **`db-migration-operations`** skill (ask the AI assistant: *"plan cutover for myproject"*) to
 produce, under `migrations/myproject/04-operations/`:
 
 - a **cutover runbook** (big-bang or minimal-downtime via AWS DMS change data capture),
@@ -433,8 +432,8 @@ migrations/myproject/
 │   ├── inventory-<SCHEMA>.yaml / .json      # object counts, tables, datatypes, code units
 │   └── preflight.md                        # (written by the inception skill)
 ├── 02-construction/
-│   ├── prompts/APP/*.prompt.md             # conversion prompt bundles (Kiro reads these)
-│   ├── ddl/app/*.sql                       # converted PostgreSQL DDL (Kiro writes these)
+│   ├── prompts/APP/*.prompt.md             # conversion prompt bundles (the AI assistant reads these)
+│   ├── ddl/app/*.sql                       # converted PostgreSQL DDL (the AI assistant writes these)
 │   ├── manifest.yaml                       # per-unit status: pending/converted/applied/failed
 │   ├── apply_report.yaml                   # apply results
 │   ├── code_prompts/ , code/ , code-manifest.yaml   # PL/SQL code pass
@@ -447,8 +446,8 @@ migrations/myproject/
 │   ├── value-mismatches-APP.yaml           # mismatched rows (key, column, values)
 │   ├── value-rules-APP.yaml                # your comparison rules (optional)
 │   ├── value-checks/APP/*.sql              # the SQL each table's value check ran
-│   ├── test_prompts/APP/*.prompt.md        # test-gen prompts (Kiro reads these)
-│   ├── tests/APP/*.test.yaml               # test specs (Kiro writes these)
+│   ├── test_prompts/APP/*.prompt.md        # test-gen prompts (the AI assistant reads these)
+│   ├── tests/APP/*.test.yaml               # test specs (the AI assistant writes these)
 │   ├── test-manifest.yaml                  # per-object test status
 │   └── equivalence-report-APP.yaml / .md   # function/procedure test results
 ├── follow-up.yaml / follow-up.md           # logged failures to resolve later (silent mode)
@@ -463,16 +462,16 @@ migrations/myproject/
 |---|---|---|
 | `test-connection` | Verify source/target connectivity | `--side source\|target\|both` |
 | `inventory` | Assess a source schema; write reports | `--schema`, `--project` |
-| `convert-schema` | Extract object-units + build prompts (Kiro converts) | `--schema`, `--project`, `--tables` |
+| `convert-schema` | Extract object-units + build prompts (the AI assistant converts) | `--schema`, `--project`, `--tables` |
 | `convert-code` | Extract PL/SQL code objects + build prompts | `--schema`, `--project` |
 | `apply-schema` | Apply converted DDL (defers FK + triggers); auto error-retry loop (skips applied) | `--schema`, `--project`, `--code`, `--post-data`, `--tables`, `--max-retries`, `--mode`, `--dry-run` (print the DDL without executing) |
 | `migrate-data` | Parallel data copy (COPY + resume) | `--schema`, `--workers`, `--batch-size`, `--tables`, `--exclude`, `--truncate` |
-| `gen-tests` | Sample real data + build test-gen prompts (Kiro writes specs) | `--schema`, `--project`, `--mode` |
+| `gen-tests` | Sample real data + build test-gen prompts (the AI assistant writes specs) | `--schema`, `--project`, `--mode` |
 | `run-tests` | Run equivalence tests (txn+rollback); function/procedure parity | `--schema`, `--project`, `--mode` |
 | `compare` | Reconcile row counts and row values (partitioned, parallel) | `--schema`, `--project`, `--tables`, `--values auto\|full\|sample\|off`, `--partition-size`, `--workers`, `--redact`, `--mode` |
 | `dms-validation prepare\|import` | AWS DMS validation-only task files; import its results into the reconcile report | `--schema`, `--project`, `--tables`; import: `--stats`, `--task-id`, `--redact` |
 | `reset-identity` | Sync identity/serial/AUTO_INCREMENT counters to `MAX(key)` from the live catalog and verify; writes the cutover-runbook step (`04-operations/identity-reset-<S>.md`). Dry-run unless `--apply` | `--schema`, `--project`, `--target-schema`, `--tables`, `--apply` |
-| `mark` | Set manifest unit statuses (helper for the Kiro conversion loop) | `--schema`, `--project`, `--status`, `--code`/`--tests`, `--tables`, `--only-existing-output` |
+| `mark` | Set manifest unit statuses (helper for the AI assistant's conversion loop) | `--schema`, `--project`, `--status`, `--code`/`--tests`, `--tables`, `--only-existing-output` |
 | `gate status\|approve\|reject` | Gate records in `project.yaml`: blockers, acknowledgements, staleness; record an approval/rejection | `--project`/`--dir`, `--ack KIND`, `--ack-all`, `--note`, `--reason`, `--approved-by`, `--via chat` |
 | `decision list\|raise\|answer\|withdraw` | Decision queue (ambiguities that need the user's choice) | `--project`, `--open`, `--kind`, `--objects`, `--choice`, `--rationale` |
 | `questionnaire new\|check` | Optional markdown intake: round 1 (intake + policies), round 2 (open decisions) | `--project`, `--pair`, `--round 1\|2`, `--apply`, `--overwrite` |
@@ -506,12 +505,12 @@ Common environment variables:
 - **PostgreSQL connect fails on SSL** → adjust `sslmode` (`require` for Aurora; `disable` for
   a local test DB).
 - **`apply-schema` reports failures** → the retry loop handles most automatically: on
-  `RETRY_AVAILABLE`, Kiro re-converts each failed unit from its `retries/<SCHEMA>/*.retry.md`
+  `RETRY_AVAILABLE`, the AI assistant re-converts each failed unit from its `retries/<SCHEMA>/*.retry.md`
   and re-applies, up to `llm.max_retries`. Only on `MAX_RETRIES_EXHAUSTED` (units marked
   `needs_human`) do you step in — read each unit's `last_error` in the manifest and
   `apply_report.yaml`, then fix the `.sql`, add a `customer-specific/` override, or redesign.
 - **Conversion produced wrong types** → add an override in `customer-specific/`, re-run
-  `convert-schema`, have Kiro re-convert; customer-specific rules win.
+  `convert-schema`, have the AI assistant re-convert; customer-specific rules win.
 - **`migrate-data` resumed unexpectedly / want a clean reload** → delete the table's file in
   `migrations/<project>/data/_state/` (and `--truncate`), then re-run.
 

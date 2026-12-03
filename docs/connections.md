@@ -35,7 +35,7 @@ depend on it.
 
 ## Credentials in AWS Secrets Manager
 
-`connections.yaml` needs no special support: give Kiro the secret name and AWS profile/region and
+`connections.yaml` needs no special support: give the AI assistant the secret name and AWS profile/region and
 it reads the secret with the AWS CLI, writes the non-secret fields (host, port, user,
 service/database) into `connections.yaml`, and keeps the password as a `${VAR}` reference supplied
 from the secret per command — it is never written to disk or echoed.

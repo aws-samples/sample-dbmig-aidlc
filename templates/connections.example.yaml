@@ -42,8 +42,10 @@ target:
   database: ${PG_DATABASE}    # e.g. appdb
   username: ${PG_USER}
   password: ${PG_PASSWORD}
-  # Schema search_path / default schema to apply objects into
-  default_schema: public
+  # NOT the migration's target schema (that is scope.target_schemas in migration-config.yaml,
+  # default = the source schema in lower case). Used only as a fallback by target-prep (DMS SC
+  # continuation) and app-scan when no target schema is known. Leave unset if unsure.
+  # default_schema: public
   # Encryption in transit (target): sslmode = disable | require | verify-ca | verify-full
   #   require (DEFAULT) — encrypt; no plaintext fallback. Aurora/RDS serve TLS by
   #     default, so this needs no certificate management.

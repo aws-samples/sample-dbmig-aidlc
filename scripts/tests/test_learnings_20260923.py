@@ -212,17 +212,37 @@ def test_location_guard(tmp_path, monkeypatch):
     assert cli._check_location() == 0                   # explicit --conn honoured
 
 
-# ---- Claude Code skill stubs stay in sync with skills/ --------------------
+# ---- assistant skill stubs stay in sync with skills/ -----------------------
 
-def test_claude_skill_stubs_are_current():
+def test_harness_skill_stubs_are_current():
     import subprocess  # nosec B404 - runs a repo script with a fixed argv
     import sys
     from pathlib import Path
     root = Path(__file__).resolve().parents[2]
-    r = subprocess.run([sys.executable, str(root / "scripts" / "sync-claude-skills.py"),
+    r = subprocess.run([sys.executable, str(root / "scripts" / "sync-harness-skills.py"),
                         "--check"], capture_output=True, text=True)  # nosec B603 - fixed argv, sys.executable
     assert r.returncode == 0, r.stdout + r.stderr
-    assert (root / "CLAUDE.md").read_text().count("@.kiro/steering/dbmig-aidlc.md") == 1
+    assert (root / "CLAUDE.md").read_text().count("@AGENTS.md") == 1
+    agents = (root / "AGENTS.md").read_text()
+    # AGENTS.md is read as-is by Kiro, Codex, opencode and Cursor: no Kiro-only frontmatter
+    assert not agents.startswith("---") and "db-migration-orchestrator" in agents
+
+
+def test_skill_frontmatter_is_portable():
+    # Codex, opencode and Cursor parse SKILL.md frontmatter as strict YAML and follow the
+    # Agent Skills spec (name = folder, description <= 1024 chars); Claude Code is lenient,
+    # so an unquoted ": " in a description only fails on the other assistants.
+    import re
+    from pathlib import Path
+    import yaml
+    root = Path(__file__).resolve().parents[2]
+    for skill in sorted((root / "skills").glob("*/SKILL.md")):
+        m = re.match(r"\A---\n(.*?)\n---\n", skill.read_text(), re.DOTALL)
+        assert m, f"{skill}: no frontmatter"
+        fm = yaml.safe_load(m.group(1))
+        assert fm["name"] == skill.parent.name, skill
+        assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", fm["name"]) and len(fm["name"]) <= 64
+        assert isinstance(fm["description"], str) and 0 < len(fm["description"]) <= 1024, skill
 
 
 # ---- large-schema output + batching ---------------------------------------
@@ -260,3 +280,16 @@ def test_pg_drop_builders_quote_identifiers():
     assert pg.build_drop_server_sql('s"x') == 'DROP SERVER IF EXISTS "s""x" CASCADE'
     assert pg.build_drop_foreign_table_sql("st", "ft") == 'DROP FOREIGN TABLE IF EXISTS "st"."ft"'
     assert pg.build_drop_schema_sql("st") == 'DROP SCHEMA IF EXISTS "st" CASCADE'
+
+
+# ---- hand-off provider: neutral name, old "kiro" name still accepted -------
+
+def test_handoff_provider_and_kiro_alias():
+    import pytest
+    from dbmig import config
+    from dbmig.conversion.llm_client import HandoffClient, make_client
+    assert config.DEFAULT_LLM["provider"] == "handoff"
+    for name in ("handoff", "kiro", "KIRO", "manual", None):
+        assert isinstance(make_client({"provider": name}), HandoffClient)
+    with pytest.raises(ValueError):
+        make_client({"provider": "bedrock"})

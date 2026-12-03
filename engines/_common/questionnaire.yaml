@@ -129,14 +129,12 @@ sections:
          text: "Only these objects (LIKE patterns, comma-separated; blank = all)", writes_to: [config:scope.include]}
       - {id: Q4.3, key: exclude, type: list, optional: true, default: [],
          text: "Exclude these objects (LIKE patterns, e.g. %_TMP, %_BAK; blank = none)", writes_to: [config:scope.exclude]}
-      - id: Q4.4
-        key: identifier_case
-        optional: true
-        text: Identifier case on the target
-        options:
-          - {id: A, value: lower_case, recommended: true, label: "Fold to lower case (no quoting needed in SQL)"}
-          - {id: B, value: preserve, label: "Preserve source case (every identifier must be double-quoted)"}
-        writes_to: [config:strategy.identifier_case]
+      # Q4.4 (identifier case) and Q5.3 (test data volume) were retired; their IDs are not
+      # reused, so an older answered questionnaire is never read against a different question.
+      - {id: Q4.5, key: target_schemas, type: map, optional: true, default: {},
+         text: "Target schema per source schema (SOURCE=target, comma-separated; blank = the source name in lower case)",
+         help: "e.g. APP=app_v2. On a MySQL target this is the target database.",
+         writes_to: [config:scope.target_schemas]}
 
   - id: "5"
     title: Strategy and testing
@@ -146,7 +144,7 @@ sections:
         optional: true
         text: What should be migrated?
         options:
-          - {id: A, value: full, recommended: true, label: Schema, code and data}
+          - {id: A, value: full, recommended: true, label: "Schema, code and data"}
           - {id: B, value: schema_only, label: Schema and code only (no data)}
           - {id: C, value: data_only, label: Data only (the target schema exists)}
         writes_to: [config:strategy.mode]
@@ -155,18 +153,9 @@ sections:
         optional: true
         text: How does test data reach the target?
         options:
-          - {id: A, value: framework, recommended: true, label: "dbmig loads it (dev/test loader, sample or full)"}
+          - {id: A, value: framework, recommended: true, label: "dbmig loads every row (dev/test loader)"}
           - {id: B, value: dms, label: "We load it with AWS DMS (or another tool); dbmig tests what is loaded"}
         writes_to: [config:testing.data_load]
-      - id: Q5.3
-        key: data_volume
-        optional: true
-        applies_when: data_load != dms
-        text: How much data should dbmig load for testing?
-        options:
-          - {id: A, value: sample, recommended: true, label: A sample per table (sample_rows_per_table)}
-          - {id: B, value: full, label: Every row (dev/test volumes only)}
-        writes_to: [config:testing.data_volume]
       - id: Q5.4
         key: data_method
         optional: true

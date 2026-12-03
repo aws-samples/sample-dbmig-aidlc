@@ -1,6 +1,6 @@
 """``dbmig run-tests`` — execute equivalence tests on source vs target.
 
-Reads the ``.test.yaml`` specs Kiro generated (from ``gen-tests``) and runs each
+Reads the ``.test.yaml`` specs the AI assistant generated (from ``gen-tests``) and runs each
 case on BOTH engines **inside a transaction that is rolled back** afterward — so
 the tests are representative (they use real data and exercise real writes) yet
 non-destructive.

@@ -85,7 +85,186 @@ def load_migration_config(required: bool = False) -> Dict[str, Any]:
         if required:
             raise ConfigError(f"migration config not found: {path}")
         return {}
-    return _load_yaml(path)
+    data = _load_yaml(path)
+    _warn_unused_keys(path, data, MIGRATION_CONFIG_KEYS, REMOVED_CONFIG_KEYS)
+    return data
+
+
+# ---- known keys -----------------------------------------------------------
+# Every key dbmig (or a skill) reads. A key outside these trees has no effect, so it
+# is reported once per run instead of silently ignored. A leaf of None = any value;
+# "*" = a mapping whose keys are free-form (e.g. source schema names).
+MIGRATION_CONFIG_KEYS: Dict[str, Any] = {
+    "project": None,
+    "run": {"mode": None, "enforce_gates": None},
+    "intake": {"mode": None},
+    "scope": {"schemas": None, "target_schemas": "*", "include": None, "exclude": None},
+    "strategy": {"mode": None},
+    "llm": {"provider": None, "model": None, "max_retries": None,
+            "batch_row_threshold": None, "batch_max_units": None,
+            "code_batch_max_units": None, "code_batch_max_bytes": None,
+            "test_batch_max_units": None, "test_batch_max_bytes": None},
+    "testing": {
+        "data_load": None, "data_method": None, "sample_rows_per_table": None,
+        "equivalence": {
+            "column_checksums": None, "float_tolerance": None,
+            "normalize_whitespace": None, "sort_unordered_results": None,
+            "values": {"auto_full_max_rows": None, "partition_size": None, "workers": None,
+                       "table_failure_max": None, "failure_max": None, "lob": None,
+                       "redact": None},
+        },
+    },
+    "cutover": {"require_rollback_plan": None},
+}
+
+# Keys earlier templates documented but dbmig never implemented, with what to do instead.
+REMOVED_CONFIG_KEYS: Dict[str, str] = {
+    "scope.object_types": "every object type is migrated; narrow the scope with "
+                          "scope.include / scope.exclude",
+    "strategy.identifier_case": "identifiers are always folded to lower case",
+    "testing.data_volume": "migrate-data loads every row; use testing.data_load: dms "
+                           "for large volumes",
+    "cutover.monitoring": "the operations gate always requires monitoring.md",
+    "llm.max_tokens": "unused",
+    "testing.equivalence.function_parity": "unused",
+    "testing.equivalence.procedure_parity": "unused",
+    "testing.equivalence.query_parity": "unused",
+    "testing.equivalence.reconcile_row_counts": "compare always checks row counts",
+}
+
+CONNECTION_KEYS = {
+    "engine", "host", "port", "username", "password", "service_name", "sid", "database",
+    "sslmode", "ssl_ca", "protocol", "default_schema", "version", "driver_mode",
+    "oracle_client_lib", "sql_mode",
+}
+
+
+def unknown_keys(data: Any, known: Any, prefix: str = "") -> list:
+    """Dotted paths in ``data`` that are not in the ``known`` key tree."""
+    if known is None or known == "*" or not isinstance(data, dict):
+        return []
+    out = []
+    for k, v in data.items():
+        path = f"{prefix}{k}"
+        if not isinstance(known, dict) or k not in known:
+            out.append(path)
+        else:
+            out.extend(unknown_keys(v, known[k], path + "."))
+    return out
+
+
+_warned_paths: set = set()
+
+
+def _warn_unused_keys(path: Path, data: Dict[str, Any], known: Any,
+                      removed: Optional[Dict[str, str]] = None) -> None:
+    key = str(path.resolve())
+    if key in _warned_paths:
+        return
+    _warned_paths.add(key)
+    extra = unknown_keys(data, known)
+    if not extra:
+        return
+    try:
+        from . import console
+    except ImportError:   # console unavailable during early import
+        return
+    removed = removed or {}
+    old = [k for k in extra if k in removed]
+    if old:
+        console.warn(f"{path.name}: not supported, no effect — remove: "
+                     + "; ".join(f"{k} ({removed[k]})" for k in old))
+    rest = [k for k in extra if k not in removed]
+    if rest:
+        console.warn(f"{path.name}: unknown key(s) ignored: {', '.join(rest)}")
+
+
+def check_connection_keys(path: Path, data: Dict[str, Any]) -> None:
+    """Warn about connection-block keys no driver or command reads."""
+    known = {side: {k: None for k in CONNECTION_KEYS} for side in ("source", "target")}
+    _warn_unused_keys(path, data, known)
+
+
+def target_schema_map(mig_cfg: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
+    """``scope.target_schemas`` as {SOURCE_SCHEMA_UPPER: target_schema}."""
+    if mig_cfg is None:
+        mig_cfg = load_migration_config()
+    raw = ((mig_cfg.get("scope") or {}).get("target_schemas")) or {}
+    if not isinstance(raw, dict):
+        return {}
+    return {str(k).strip().upper(): str(v).strip() for k, v in raw.items()
+            if str(k).strip() and v is not None and str(v).strip()}
+
+
+def _like_regex(pattern: str) -> "re.Pattern[str]":
+    """SQL LIKE pattern (% = any text, _ = one character) as a case-insensitive regex."""
+    parts = []
+    for ch in str(pattern).strip():
+        parts.append(".*" if ch == "%" else "." if ch == "_" else re.escape(ch))
+    return re.compile("".join(parts), re.IGNORECASE | re.DOTALL)
+
+
+class ScopeFilter:
+    """``scope.include`` / ``scope.exclude`` from migration-config.yaml.
+
+    A name is in scope when it matches an include pattern (or include is empty) and no
+    exclude pattern. Patterns are SQL LIKE, case-insensitive, matched against the whole
+    object name (table, view, function, procedure, package or sequence; a table's
+    indexes, constraints and triggers go with the table)."""
+
+    def __init__(self, include=None, exclude=None):
+        self.include = [str(x) for x in (include or []) if str(x).strip()]
+        self.exclude = [str(x) for x in (exclude or []) if str(x).strip()]
+        self._inc = [_like_regex(x) for x in self.include]
+        self._exc = [_like_regex(x) for x in self.exclude]
+
+    @property
+    def active(self) -> bool:
+        return bool(self._inc or self._exc)
+
+    def match(self, name: str) -> bool:
+        n = str(name or "")
+        if self._inc and not any(r.fullmatch(n) for r in self._inc):
+            return False
+        return not any(r.fullmatch(n) for r in self._exc)
+
+    def split(self, names):
+        """(kept, dropped) preserving order; ``names`` items may be str or (type, name)."""
+        kept, dropped = [], []
+        for x in names:
+            nm = x[-1] if isinstance(x, (tuple, list)) else x
+            (kept if self.match(nm) else dropped).append(x)
+        return kept, dropped
+
+    def describe(self) -> str:
+        bits = []
+        if self.include:
+            bits.append("include " + ", ".join(self.include))
+        if self.exclude:
+            bits.append("exclude " + ", ".join(self.exclude))
+        return "; ".join(bits)
+
+
+def note_scope(sf: "ScopeFilter", dropped, what: str = "object") -> None:
+    """Tell the user which objects a scope filter left out."""
+    if not dropped:
+        return
+    from . import console
+    names = [d[-1] if isinstance(d, (tuple, list)) else d for d in dropped]
+    console.info(f"scope ({sf.describe()}): {len(names)} {what}(s) out of scope: "
+                 + ", ".join(names[:10]) + (" …" if len(names) > 10 else ""))
+
+
+def scope_filter(mig_cfg: Optional[Dict[str, Any]] = None) -> ScopeFilter:
+    if mig_cfg is None:
+        mig_cfg = load_migration_config()
+    scope = mig_cfg.get("scope") or {}
+
+    def _lst(v):
+        if isinstance(v, str):
+            return [x.strip() for x in v.split(",") if x.strip()]
+        return list(v or [])
+    return ScopeFilter(_lst(scope.get("include")), _lst(scope.get("exclude")))
 
 
 def find_repo_root(start: Optional[Path] = None) -> Path:
@@ -120,14 +299,14 @@ def find_repo_root(start: Optional[Path] = None) -> Path:
 # ---- LLM config -----------------------------------------------------------
 
 DEFAULT_LLM = {
-    # The LLM is Kiro itself. The package prepares prompt bundles and hands them
-    # to the Kiro db-migration-construction skill for conversion; it makes no API
-    # calls. "provider: kiro" selects this hand-off behavior.
-    "provider": "kiro",
-    "model": "kiro",
-    "max_tokens": 4096,
+    # The LLM is the AI assistant running the framework. The package prepares prompt
+    # bundles and hands them to the assistant's db-migration-construction skill for
+    # conversion; it makes no API calls. "provider: handoff" selects this behavior
+    # ("kiro" is still accepted as an alias). "model" is only a label in the manifests.
+    "provider": "handoff",
+    "model": "ai-assistant",
     # Error-retry loop: max apply attempts per unit before a unit is marked
-    # needs_human. On a failed apply, the PostgreSQL error is fed back to Kiro
+    # needs_human. On a failed apply, the database error is fed back to the assistant
     # (via a remediation prompt) and the unit is re-converted and re-applied,
     # up to this many attempts. Minimizes human-in-the-loop.
     "max_retries": 3,
@@ -171,16 +350,24 @@ def workspace_dir(project: str) -> Path:
 def resolve_target_schema(args) -> str:
     """Target schema (PostgreSQL) / database (MySQL) for ``args.schema``.
 
-    Precedence: ``--target-schema`` on the command line, else the ``target_schema``
-    recorded by ``import-dms-sc`` in ``01-assessment/dms-sc-map-<SCHEMA>.json``
-    (AWS DMS SC names it ``<database>_<schema>``, e.g. ``adventureworks_person``),
-    else the source schema lower-cased (the framework's own convention).
+    Precedence: ``--target-schema`` on the command line, else ``scope.target_schemas``
+    in migration-config.yaml, else the ``target_schema`` recorded by ``import-dms-sc`` in
+    ``01-assessment/dms-sc-map-<SCHEMA>.json`` (AWS DMS SC names it
+    ``<database>_<schema>``, e.g. ``adventureworks_person``), else the source schema
+    lower-cased (the framework's own convention).
     """
     explicit = (getattr(args, "target_schema", None) or "").strip()
     if explicit:
         return explicit.lower()
     schema = getattr(args, "schema", "") or ""
-    project = getattr(args, "project", None)
+    return target_schema_for(schema, getattr(args, "project", None))
+
+
+def target_schema_for(schema: str, project: Optional[str] = None) -> str:
+    """Target schema for a source schema, without a command-line override."""
+    mapped = target_schema_map().get((schema or "").upper())
+    if mapped:
+        return mapped.lower()
     if project:
         p = workspace_dir(project) / "01-assessment" / f"dms-sc-map-{schema.upper()}.json"
         if p.exists():

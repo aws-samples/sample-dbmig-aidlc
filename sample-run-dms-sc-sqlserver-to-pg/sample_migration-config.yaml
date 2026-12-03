@@ -12,19 +12,9 @@ scope:
   schemas:
     - PERSON
     - HUMANRESOURCES
-  object_types:
-    - tables
-    - indexes
-    - constraints
-    - sequences
-    - views
-    - functions
-    - procedures
-    - triggers
 
 strategy:
   mode: full
-  identifier_case: lower_case
 
 # Who moves the data. 'dms' = an AWS DMS task loads data (the secondary-object
 # drop/recreate around the load still applies); 'framework' = the built-in migrate-data

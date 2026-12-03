@@ -1,7 +1,7 @@
-"""``dbmig convert-schema`` — LLM-driven (Kiro) schema conversion orchestrator.
+"""``dbmig convert-schema`` — LLM-driven (AI assistant) schema conversion orchestrator.
 
 Phase 1 (Extract) + prompt assembly. This command does NOT call a hosted LLM.
-With ``provider: kiro`` (default) it:
+With ``provider: handoff`` (default) it:
 
   1. extracts Oracle object-units (table + indexes + constraints + FKs +
      triggers + comments/grants),
@@ -9,7 +9,7 @@ With ``provider: kiro`` (default) it:
   3. writes a prompt bundle per batch (with skill + playbook context injected),
   4. writes a manifest tracking each unit's status,
 
-then hands off to the Kiro db-migration-construction skill, which reads each
+then hands off to the AI assistant's db-migration-construction skill, which reads each
 prompt, writes PostgreSQL DDL to the unit's output file, and marks it converted.
 ``dbmig apply-schema`` then applies the DDL to the target.
 """
@@ -67,6 +67,13 @@ def run(args) -> int:
 
     console.info(f"Extracting object-units for schema {args.schema} ...")
     try:
+        sf = config.scope_filter()
+        if tables is None and sf.active:     # --tables (explicit) wins over scope filters
+            tables, dropped = sf.split(source.list_tables(args.schema))
+            config.note_scope(sf, dropped, "table")
+            if not tables:
+                console.warn("no tables in scope to convert")
+                return 0
         units = source.extract_units(args.schema, tables=tables)
     except Exception as exc:  # noqa: BLE001
         console.err(f"extraction failed: {exc}")
@@ -151,12 +158,12 @@ def run(args) -> int:
     console.ok(f"Prompt bundles: {prompts_dir}")
     console.ok(f"Manifest:       {manifest_path}")
 
-    # Hand-off behavior: the Kiro construction skill performs the conversion.
+    # Hand-off behavior: the AI assistant's construction skill performs the conversion.
     try:
-        client.convert("")  # KiroHandoffClient signals hand-off
+        client.convert("")  # HandoffClient signals hand-off
     except HandoffRequired:
         console.info(
-            "Provider 'kiro': conversion is performed by Kiro. In the "
+            "Hand-off: conversion is performed by the AI assistant. In the "
             "db-migration-construction skill, read each prompt bundle, write the "
             f"{tdisp} DDL to each unit's output_file, and set status to "
             "'converted' in the manifest. Then run: dbmig apply-schema "

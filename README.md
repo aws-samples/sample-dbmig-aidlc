@@ -35,7 +35,7 @@ client tools), then drives the migration through four phases. You approve at eac
 | **Operations & Cutover** | `db-migration-operations` | Cutover plan, rollback plan, monitoring |
 
 The entry point is the `db-migration-orchestrator` skill. The conversion itself is done by the
-AI assistant (Kiro or Claude Code); the `dbmig` Python toolkit does everything deterministic and
+AI assistant (Kiro, Claude Code, Codex CLI, opencode or Cursor); the `dbmig` Python toolkit does everything deterministic and
 makes no LLM calls. Gate approvals and decisions are **recorded**, and `./dbmig review` builds a
 read-only site to review the run. How it maps to AI-DLC: [DB-MIGRATION-AIDLC.md](DB-MIGRATION-AIDLC.md).
 
@@ -84,17 +84,20 @@ browser (source and converted side by side) and a test browser
    cp templates/migration-config.example.yaml migration-config.yaml
    ```
    Keep secrets out of the file — use environment-variable references (see the template).
-3. **Start the assistant from the `dbmig-aidlc` folder itself** (`cd dbmig-aidlc && kiro-cli
-   chat`). The project steering file [`.kiro/steering/dbmig-aidlc.md`](.kiro/steering/dbmig-aidlc.md)
-   ships with the repo, so Kiro recognizes the framework and follows its phases and gates. Run
-   `/context show` to confirm it is loaded; if not, exit and restart from the right folder (Kiro
-   loads project steering only from the folder it was started in).
+3. **Start your AI assistant from the `dbmig-aidlc` folder itself** (the repository root).
+   The rules in [`AGENTS.md`](AGENTS.md) and the skills ship with the repo, so the assistant
+   recognizes the framework and follows its phases and gates. Assistants load project rules
+   only from the folder they were started in.
 
-   **Using Claude Code instead?** Also supported, from the same folder (`claude`). The root
-   [`CLAUDE.md`](CLAUDE.md) imports the same steering file, and `.claude/skills/` exposes the
-   framework skills as thin pointers to `skills/`. Check with `/memory` (or `/context`).
-   Maintainers: after adding/renaming a skill or changing its `description`, run
-   `python3 scripts/sync-claude-skills.py` (a unit test fails if stale).
+   | Assistant | Start | Check the rules are loaded |
+   |---|---|---|
+   | Kiro CLI / Kiro IDE | `kiro-cli chat`, or open the folder in Kiro IDE | `/context show` lists `AGENTS.md` |
+   | Claude Code | `claude` | `/memory` lists `CLAUDE.md` (it imports `AGENTS.md`) |
+   | Codex CLI | `codex` (trust the folder when asked) | `/skills` lists the `db-migration-*` skills |
+   | opencode | `opencode` | ask *"which dbmig skills do you have?"* |
+   | Cursor | open the folder in Cursor | Customize → Skills lists the `db-migration-*` skills |
+
+   Per-assistant notes: [docs/assistants.md](docs/assistants.md).
 4. Start a migration — e.g. *"start a database migration from Oracle to PostgreSQL"*. The
    orchestrator tests the connections and walks you through the phases.
 

@@ -1,8 +1,8 @@
-"""``dbmig gen-tests`` — prepare equivalence-test generation (LLM = Kiro).
+"""``dbmig gen-tests`` — prepare equivalence-test generation (LLM = the AI assistant).
 
 Extracts testable callables (functions, procedures, packages), samples REAL rows
 from the source so tests use values that actually exist, and writes a prompt
-bundle per object. Kiro (db-migration-validation skill) then writes a test spec
+bundle per object. The AI assistant (db-migration-validation skill) then writes a test spec
 (``.test.yaml``) per object; ``dbmig run-tests`` executes them.
 """
 from __future__ import annotations
@@ -148,6 +148,10 @@ def run(args) -> int:
     console.info(f"Extracting callables + sampling real data for {args.schema} ...")
     try:
         callables = source.list_callables(args.schema)
+        sf = config.scope_filter()
+        if sf.active:
+            callables, dropped = sf.split(callables)
+            config.note_scope(sf, dropped, "callable")
         if not callables:
             console.warn("no functions/procedures/packages found")
             return 0
@@ -308,7 +312,7 @@ def run(args) -> int:
         client.convert("")
     except HandoffRequired:
         console.info(
-            "Provider 'kiro': Kiro now generates a test spec (.test.yaml) per object "
+            "Hand-off: the AI assistant now generates a test spec (.test.yaml) per object "
             "from its prompt bundle (using the sampled real data), writes it to the "
             "spec_file, and sets status 'generated'. Then run: dbmig run-tests "
             f"--schema {args.schema} --project {args.project}")

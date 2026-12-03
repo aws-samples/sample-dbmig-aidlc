@@ -2,7 +2,7 @@
 #
 # Engine-pair definition for SQL Server -> MySQL (Aurora MySQL compatible).
 # This directory (engine.yaml, datatype-map.yaml, playbook references) is LLM CONTEXT
-# MATERIAL, not a rule engine — conversion is performed by the LLM (Kiro).
+# MATERIAL, not a rule engine — conversion is performed by the LLM (the AI assistant).
 #
 # NOTE: no new Python is needed for this pair — it reuses the existing SQLServerEngine
 # (source) and MySQLEngine (target) adapters via the engine registry.
@@ -39,7 +39,7 @@ target:
 
 conversion:
   mode: llm
-  provider: kiro
+  provider: handoff
   unit: object-unit          # table + indexes + constraints + FKs + triggers
   code_objects_pass: separate # procedures/functions/views via OBJECT_DEFINITION
   context_material:

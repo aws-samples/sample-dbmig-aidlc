@@ -250,6 +250,10 @@ def prepare(args) -> int:
     json_cols: List[str] = []
     try:
         tables = source.list_tables(args.schema, only=only)
+        if not only:                         # --tables (explicit) wins over scope filters
+            sf = config.scope_filter()
+            tables, dropped = sf.split(tables)
+            config.note_scope(sf, dropped, "table")
         for t in tables:
             typed = source.table_columns(src_schema, t)
             types = {c.upper(): str(ty).upper() for c, ty in typed}

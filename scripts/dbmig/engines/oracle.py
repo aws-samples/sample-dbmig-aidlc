@@ -475,7 +475,7 @@ def code_object_ddl(conn, schema: str, object_type: str, name: str) -> str:
 
 def list_callables(conn, schema: str) -> List[Tuple[str, str]]:
     """Return [(object_type, name)] for testable callables: functions, procedures,
-    and packages (whose public subprograms Kiro can target in test specs)."""
+    and packages (whose public subprograms the AI assistant can target in test specs)."""
     cur = conn.cursor()
     try:
         cur.execute(

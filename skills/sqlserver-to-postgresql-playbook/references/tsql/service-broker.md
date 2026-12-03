@@ -103,7 +103,7 @@ BEGIN DIALOG [ CONVERSATION ] @dialog_handle
 Aurora PostgreSQL has **no compatible equivalent** to SQL Server Service Broker. Achieve similar functionality with a combination of AWS services:
 
 - **DB Links + tables**: create a table in each database, connect them with a DB link, and read/process the data across databases.
-- **AWS Lambda**: query a table, process the data, and insert it into another database (even a different engine). Best option for moving workloads off the database to a cheaper instance type.
+- **AWS Lambda**: query a table, process the data, and insert it into another database (even a different engine). A good fit when the goal is to move that processing off the database, so the database instance can be smaller; compare cost and latency for your workload.
 - **Amazon SQS + AWS Lambda**: for maximum decoupling and to remove load from the database — more efficient and cost-effective. See "Using Lambda with Amazon SQS".
 
 ### In-database options on Aurora PostgreSQL 18 (verified on 18.6)

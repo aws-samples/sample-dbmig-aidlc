@@ -5,7 +5,7 @@ Supported engine pairs: Oracle and SQL Server (sources) → PostgreSQL and MySQL
 copy, reconciliation) runs standalone via engine adapters built on Python drivers
 (``oracledb`` thin, ``python-tds``, ``psycopg`` v3, ``PyMySQL``).
 Schema conversion is LLM-driven: the package extracts Oracle object-units and
-builds prompt bundles with injected skill/playbook context; the Kiro
+builds prompt bundles with injected skill/playbook context; the AI assistant's
 ``db-migration-construction`` skill performs the actual conversion; the package
 then applies the converted DDL to the target.
 

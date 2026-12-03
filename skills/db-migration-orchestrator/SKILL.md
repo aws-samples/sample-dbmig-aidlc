@@ -40,7 +40,7 @@ Operations → (gate).
 ## Step 0a — Location check (before intake)
 
 The framework only works from the **root of the dbmig-aidlc checkout**: that is where
-`.kiro/steering/`, `skills/`, `engines/`, `connections.yaml`, `migration-config.yaml` and
+`AGENTS.md`, `skills/`, `engines/`, `connections.yaml`, `migration-config.yaml` and
 `migrations/` live. Verify before asking any intake question:
 
 ```bash
@@ -53,7 +53,7 @@ pwd; ls -d skills engines scripts/dbmig dbmig 2>&1
 - Current directory is **outside** the checkout (the session was started elsewhere) → stop and
   tell the user: *"This session is running in `<pwd>`, not in the dbmig-aidlc folder, so the
   project instructions (phases, gates, safety rules) are not loaded. Exit, `cd` into the
-  dbmig-aidlc folder, and start the assistant again (`kiro-cli chat` or `claude`)."* If you can find the checkout (e.g. a `dbmig-aidlc/`
+  dbmig-aidlc folder, and start the assistant again (e.g. `kiro-cli chat`, `claude`, `codex` or `opencode`)."* If you can find the checkout (e.g. a `dbmig-aidlc/`
   subfolder), give its path. Do not create `connections.yaml` or `migrations/` outside it.
 
 `./dbmig` enforces the same rule: from outside the checkout it refuses to run (exit 2) unless
@@ -116,11 +116,15 @@ Confirm these inputs, asking only for what is missing. Echo back a summary befor
         may be a service_name or a SID. Try `service_name` first; if `test-connection`
         fails with a listener/service error, retry with `sid`, and tell the user which worked.
      Echo back the resulting (password-free) connection summary for confirmation.
-4. **Migration scope** — path to `migration-config.yaml` (schemas, object types, include/
-   exclude). If missing, scaffold from `templates/migration-config.example.yaml`.
+4. **Migration scope** — path to `migration-config.yaml` (source schemas, `include` /
+   `exclude` name patterns). If missing, scaffold from `templates/migration-config.example.yaml`.
+   **Target schema:** by default each source schema goes to a target schema (MySQL: a target
+   database) of the same name in lower case. If the user names a different target (e.g.
+   "migrate DEMO into `app`"), record it in `scope.target_schemas` (`{DEMO: app}`); every
+   `dbmig` command then uses it, so no `--target-schema` flag is needed.
 5. **Strategy** — schema_only / data_only / full.
 6. **Testing data path** — how the target gets data for testing:
-   - `framework` — the framework does a one-time native sample/full load (dev/test), or
+   - `framework` — the framework does a one-time load of every row (dev/test volumes), or
    - `dms` — the user runs AWS DMS (or another loader) externally and you test what's loaded.
 7. **Project name** — used as the workspace folder `migrations/<project>/`.
 

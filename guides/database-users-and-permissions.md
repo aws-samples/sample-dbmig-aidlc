@@ -124,6 +124,9 @@ CREATE SCHEMA <TARGET_SCHEMA> AUTHORIZATION dbmig_rw;   -- owner => full rights 
 -- (or, to let it create schemas itself:  GRANT CREATE ON DATABASE <TARGET_DB> TO dbmig_rw; )
 ```
 
+`<TARGET_SCHEMA>` is the source schema name in lower case (`APP` → `app`), unless you map it
+to another name with `scope.target_schemas` in `migration-config.yaml`.
+
 That is sufficient for the **`toolkit`** method: as owner of `<TARGET_SCHEMA>`, `dbmig_rw`
 can create tables/indexes/constraints/sequences/routines/triggers and `COPY`/`INSERT` rows
 (`COPY … FROM STDIN` needs only `INSERT`, **not** superuser). For the **`fdw`** method, see §4.1.
@@ -228,7 +231,6 @@ target:
   database: ${TGT_DB}
   username: ${TGT_USER}     # dbmig_rw  (for --method fdw, see §4.1 on rds_superuser)
   password: ${TGT_PASSWORD}
-  default_schema: <TARGET_SCHEMA>
   sslmode: require
 ```
 

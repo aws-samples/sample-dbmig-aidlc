@@ -6,7 +6,7 @@ reconstructs an object-unit's DDL from the system catalogs
 PK/UNIQUE/FK/CHECK constraints, secondary indexes, and triggers. Code objects
 (procedures, functions, views) come from ``sys.sql_modules`` / ``OBJECT_DEFINITION``.
 
-The reconstructed DDL is *context for the LLM (Kiro)* to convert — it reflects the
+The reconstructed DDL is *context for the LLM (the AI assistant)* to convert — it reflects the
 source faithfully but is not required to be byte-for-byte the original script.
 
 String literals are inlined (single quotes doubled) to stay driver-paramstyle

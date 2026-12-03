@@ -26,6 +26,8 @@ def run(args) -> int:
     finally:
         source.close()
 
+    _apply_scope(data)
+
     outdir = config.workspace_dir(args.project) / "01-assessment"
     outdir.mkdir(parents=True, exist_ok=True)
     # Schema-scope the filename so a multi-schema project doesn't overwrite an
@@ -65,3 +67,34 @@ def run(args) -> int:
                        detail=f"{d['summary']} App impact: {d['app_impact']}")
     console.ok(f"Inventory written to {outdir}/{inv_yaml} (+ .json)")
     return 0
+
+
+def _apply_scope(data: dict) -> None:
+    """Drop objects outside scope.include / scope.exclude from the inventory's detail
+    lists (and the decisions they would raise), and record what was left out.
+    ``object_counts`` stays the source's own totals."""
+    sf = config.scope_filter()
+    if not sf.active:
+        return
+    out: dict = {}
+    tables = data.get("tables") or []
+    keep = [t for t in tables if sf.match(t.get("name", ""))]
+    if len(keep) != len(tables):
+        out["tables"] = [t.get("name") for t in tables if t not in keep]
+        data["tables"] = keep
+    units = data.get("code_units") or []
+    keep_u = [u for u in units if sf.match(u.get("name", ""))]
+    if len(keep_u) != len(units):
+        out["code_units"] = sorted({u.get("name") for u in units if u not in keep_u})
+        data["code_units"] = keep_u
+    dropped_tables = {str(n).upper() for n in out.get("tables", [])}
+    if data.get("domain_indexes"):
+        data["domain_indexes"] = [d for d in data["domain_indexes"]
+                                  if str(d.get("table", "")).upper() not in dropped_tables]
+    if data.get("decision_items"):
+        data["decision_items"] = [
+            d for d in data["decision_items"]
+            if str(d.get("object", "")).split(".")[-1].upper() not in dropped_tables]
+    data["scope"] = {"include": sf.include, "exclude": sf.exclude, "out_of_scope": out}
+    for kind, names in out.items():
+        config.note_scope(sf, names, "table" if kind == "tables" else "code object")

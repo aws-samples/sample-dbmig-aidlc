@@ -2,7 +2,7 @@
 
 The Oracle->PostgreSQL knowledge lives in the skills and engine references, not
 in code rules. This module loads that content and bakes it into each prompt so
-the converting LLM (Kiro) has the patterns it needs in-context.
+the converting LLM (the AI assistant) has the patterns it needs in-context.
 """
 from __future__ import annotations
 
@@ -712,7 +712,7 @@ def build_unit_prompt(units, repo_root: Optional[Path] = None,
     return (
         f"{context}\n\n"
         f"=== TASK ===\n"
-        f"{_instruction(src_disp, _target_engine(pair), code=False, target_schema=(units[0].schema or '').lower() or None)}\n\n"
+        f"{_instruction(src_disp, _target_engine(pair), code=False, target_schema=config.target_schema_for(units[0].schema) if units[0].schema else None)}\n\n"
         f"{_hints_block(source_block, pair)}"
         f"{source_block}\n"
     )
@@ -735,7 +735,7 @@ def build_code_prompt(code_objs, repo_root: Optional[Path] = None,
     return (
         f"{context}\n\n"
         f"=== TASK ===\n"
-        f"{_instruction(_source_display(pair), _target_engine(pair), code=True, target_schema=(code_objs[0].schema or '').lower() or None)}{plural}\n\n"
+        f"{_instruction(_source_display(pair), _target_engine(pair), code=True, target_schema=config.target_schema_for(code_objs[0].schema) if code_objs[0].schema else None)}{plural}\n\n"
         f"{_hints_block(sources, pair)}"
         f"{sources}\n"
     )
@@ -936,7 +936,9 @@ def build_test_batch_prompt(objs, schema: str, sample: dict,
         f"Generate equivalence tests that prove {what} behaves the same as the "
         f"{_source_display(pair)} source: same input → same return value (functions) or "
         f"same net effect (procedures). Tests run on BOTH engines and the results are "
-        f"compared. Use the spec format and Rules in the context above.\n\n"
+        f"compared. Use the spec format and Rules in the context above. On the target, "
+        f"the objects live in {'database' if target == 'mysql' else 'schema'} "
+        f"`{config.target_schema_for(schema)}`.\n\n"
         + (f"{source_note}\n\n" if source_note else "")
         + "\n".join(sections) +
         f"\n--- SAMPLED REAL DATA (use these actual values) ---\n{_format_sample(sample)}\n"

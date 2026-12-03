@@ -55,8 +55,7 @@ def _target_columns(schema: Optional[str]) -> Tuple[Dict[Tuple[str, str], str], 
     except Exception as exc:  # noqa: BLE001
         return {}, f"target not available: {exc}", ""
     try:
-        sch = (schema or tgt.model.extra.get("default_schema") or tgt.model.database
-               or "public")
+        sch = (schema or tgt.model.default_schema or tgt.model.database or "public")
         _, rows = tgt.fetch(
             "SELECT table_name, column_name, data_type FROM information_schema.columns "
             "WHERE table_schema = %s", (sch,))

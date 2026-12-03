@@ -1,6 +1,6 @@
 """``dbmig mark`` — set manifest unit statuses.
 
-A small helper for the Kiro conversion loop: after writing the converted DDL /
+A small helper for the AI assistant's conversion loop: after writing the converted DDL /
 code / test specs, flip the affected units' ``status`` in the schema-scoped
 manifest without hand-editing YAML. Targets the schema manifest by default, or
 the code/test manifest with ``--code`` / ``--tests``.

@@ -189,6 +189,10 @@ def run(args) -> int:
     vresults: Dict[str, Dict[str, Any]] = {}
     try:
         names = source.list_tables(args.schema, only=tables)
+        if not tables:                       # --tables (explicit) wins over scope filters
+            sf = config.scope_filter()
+            names, dropped = sf.split(names)
+            config.note_scope(sf, dropped, "table")
         if not names:
             console.warn("no tables to compare")
             return 0

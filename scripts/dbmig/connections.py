@@ -48,7 +48,7 @@ class Connection:
             port = int(port) if port else 0
         except (TypeError, ValueError):
             raise config.ConfigError(f"invalid port: {port!r}")
-        known = {
+        known = {   # typed fields; the rest (driver_mode, ssl_ca, ...) go to .extra
             "engine", "host", "port", "username", "password", "service_name",
             "sid", "database", "sslmode", "protocol", "default_schema", "version",
         }
@@ -79,6 +79,7 @@ class Connection:
 
 def load_pair() -> Dict[str, Connection]:
     raw = config.load_connections()
+    config.check_connection_keys(config.connections_path(), raw)
     out: Dict[str, Connection] = {}
     for side in ("source", "target"):
         if side in raw and raw[side]:

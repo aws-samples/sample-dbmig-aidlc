@@ -25,43 +25,37 @@ intake:
 
 # What to migrate
 scope:
-  # Oracle schemas (owners) to migrate.
+  # Source schemas (Oracle owners / SQL Server schemas) to migrate.
   schemas:
     - APP
-  # Object types to include.
-  object_types:
-    - tables
-    - indexes
-    - constraints
-    - sequences
-    - views
-    - functions
-    - procedures
-    - packages
-    - triggers
-  include: []                  # e.g. ["ORDERS%", "CUST%"]
-  exclude: []                  # e.g. ["%_TMP", "%_BAK"]
+  # Optional: target schema (PostgreSQL) or database (MySQL) per source schema. A schema not
+  # listed here goes to its own name in lower case (APP -> app). Every dbmig command uses
+  # this, so --target-schema is only needed to override it for one run.
+  target_schemas: {}           # e.g. {APP: app_v2}
+  # Object-name filters (SQL LIKE patterns, case-insensitive; % = any text, _ = one character).
+  # They apply to every object type and every command after inventory.
+  include: []                  # only these objects; [] = all. e.g. ["ORDERS%", "CUST%"]
+  exclude: []                  # never these objects. e.g. ["%_TMP", "%_BAK"]
 
 # Migration strategy
 strategy:
-  # schema_only | data_only | full
+  # full        — schema, code and data (default)
+  # schema_only — schema and code; no data load (Validation checks the code only)
+  # data_only   — the target schema already exists; load and validate data only
+  # The gates and the orchestrator skill follow this; individual commands do not refuse.
   mode: full
-  # Target identifier case: lower_case (fold Oracle UPPER -> pg lower) | preserve
-  identifier_case: lower_case
 
 # LLM-driven conversion settings.
 #
-# The LLM is Kiro itself. With provider "kiro" the dbmig package does NOT call a
-# hosted API: convert-schema / convert-code extract object-units and write prompt
-# bundles, then the Kiro db-migration-construction skill performs the conversion
-# and writes the DDL, and apply-schema applies it. This keeps dbmig runnable
-# standalone for every deterministic step.
+# The LLM is the AI assistant running the framework (Kiro, Claude Code, Codex CLI, opencode,
+# Cursor). With provider "handoff" the dbmig package does NOT call a hosted API:
+# convert-schema / convert-code extract object-units and write prompt bundles, then the AI
+# assistant's db-migration-construction skill performs the conversion and writes the DDL, and
+# apply-schema applies it. This keeps dbmig runnable standalone for every deterministic step.
 llm:
-  provider: kiro               # kiro (default hand-off). No bedrock/anthropic backend ships.
-  model: kiro
-  max_tokens: 4096
+  provider: handoff            # the only provider ("kiro" is accepted as an alias). No bedrock/anthropic backend ships.
   # Error-retry loop: max apply attempts per unit before it is marked needs_human.
-  # On a failed apply, the PostgreSQL error is fed back to Kiro and the unit is
+  # On a failed apply, the database error is fed back to the AI assistant and the unit is
   # re-converted and re-applied, up to this many attempts (minimizes human-in-the-loop).
   max_retries: 3
   # Tables with <= this many rows may be batched into one prompt (fewer round-trips).
@@ -84,8 +78,10 @@ testing:
   #                        target only (MySQL has no heterogeneous FDW).
   # Override per run with `migrate-data --method {toolkit,fdw}`.
   data_method: toolkit
-  data_volume: sample          # full | sample
-  sample_rows_per_table: 1000  # also the sample size for `compare` (sample / auto)
+  # dbmig always loads EVERY row (dev/test volumes). For large or production data use
+  # data_load: dms. This is also the sample size `compare` and `gen-tests` use when they
+  # sample (compare: column_checksums sample / auto above auto_full_max_rows).
+  sample_rows_per_table: 1000
   equivalence:
     # compare always checks row counts.
     # compare: check row values by primary key. auto | full | sample | off
@@ -107,7 +103,7 @@ testing:
     normalize_whitespace: true    # run-tests: collapse runs of whitespace in text results
     sort_unordered_results: true  # run-tests: sort result-set rows unless a case says ordered: true
 
-# Cutover
+# Cutover: the operations gate needs cutover-runbook.md and monitoring.md, plus
+# rollback-plan.md unless this is false.
 cutover:
   require_rollback_plan: true
-  monitoring: true

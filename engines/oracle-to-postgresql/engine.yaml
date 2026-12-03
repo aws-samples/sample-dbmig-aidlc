@@ -5,7 +5,7 @@
 #
 # NOTE: this directory (engine.yaml, datatype-map.yaml, and the playbook
 # references) is LLM CONTEXT MATERIAL, not a rule engine. Schema conversion is
-# performed by the LLM (Kiro), which reads this content as context. dbmig injects
+# performed by the LLM (the AI assistant), which reads this content as context. dbmig injects
 # it into the conversion prompt bundles; it does not execute it as conversion rules.
 
 pair: oracle-to-postgresql
@@ -36,10 +36,10 @@ target:
   # on-prem across a slow VPN. Requires the extension on the target (rds_superuser).
   fdw_wrapper: oracle_fdw     # CREATE EXTENSION oracle_fdw (RDS/Aurora PostgreSQL)
 
-# How conversion works (LLM-driven; the LLM is Kiro).
+# How conversion works (LLM-driven; the LLM is the AI assistant).
 conversion:
   mode: llm
-  provider: kiro             # dbmig prepares prompt bundles; Kiro converts. No API calls.
+  provider: handoff          # dbmig prepares prompt bundles; the AI assistant converts. No API calls.
   unit: object-unit          # table + indexes + constraints + FKs + triggers + comments/grants
   code_objects_pass: separate # packages/procedures/functions/types converted in a later pass
   context_material:

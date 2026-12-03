@@ -11,19 +11,19 @@ A database migration is treated as an **AI-DLC lifecycle** — a sequence of pha
 inputs, outputs, and **human approval gates** — rather than a one-shot "convert my schema"
 script. Two design decisions follow from that:
 
-1. **The AI is an orchestrator, not a black box.** Kiro (the agent) runs an intake interview,
+1. **The AI is an orchestrator, not a black box.** The AI assistant (the agent) runs an intake interview,
    moves through phases, and stops for human approval between them. Every phase writes
    durable artifacts so the work is inspectable and traceable.
 
 2. **Determinism and intelligence are separated.** Anything mechanical (connect, extract DDL,
    apply DDL, copy data, reconcile, run tests) is done by a plain **Python package** that
    runs standalone. The genuinely intelligent step — **schema/code conversion** — is done by
-   **Kiro itself**, using distilled AWS playbook knowledge as context. The Python package
+   **the AI assistant itself**, using distilled AWS playbook knowledge as context. The Python package
    makes **no LLM API calls**.
 
 ```
                     ┌─────────────────────────────────────────────┐
-                    │                  Kiro (agent)               │
+                    │             AI assistant (agent)            │
                     │   orchestrator + phase skills + conversion  │   ← intelligence
                     └───────────────┬─────────────────────────────┘
                                     │ runs commands / reads+writes artifacts
@@ -46,14 +46,14 @@ script. Two design decisions follow from that:
 
 ### 2.1 The skill layer (the "brain") — `skills/`
 
-Each phase is a Kiro **skill** (a `SKILL.md` with instructions). They are engine-agnostic and
+Each phase is a **skill** (a `SKILL.md` with instructions). They are engine-agnostic and
 read the active engine pair's definition at run time.
 
 | Skill | Role |
 |---|---|
 | `db-migration-orchestrator` | **Entry point.** Intake interview, connectivity pre-flight, routes between phases, enforces the approval gates. |
 | `db-migration-inception` | Assessment & planning: inventory, compatibility classification, migration plan. |
-| `db-migration-construction` | **Conversion.** Kiro converts each object-unit/code object from the prompt bundles, then applies them (with the error-retry loop). |
+| `db-migration-construction` | **Conversion.** The AI assistant converts each object-unit/code object from the prompt bundles, then applies them (with the error-retry loop). |
 | `db-migration-validation` | Data load (or AWS DMS hand-off), reconciliation, and LLM-generated equivalence testing. |
 | `db-migration-operations` | Cutover runbook, rollback plan, monitoring. |
 | `<pair>-playbook` (×4) | **Knowledge base.** AWS migration playbooks distilled into granular per-topic references the converter consults. |
@@ -80,8 +80,8 @@ scripts/dbmig/
 │   └── _common.py    #   shared multi-pass apply
 ├── conversion/       # the LLM hand-off
 │   ├── prompt_builder.py   # assemble pair-aware prompt bundles
-│   ├── output_parser.py    # extract executable DDL from Kiro's answer
-│   └── llm_client.py       # provider=kiro (hand-off; no API)
+│   ├── output_parser.py    # extract executable DDL from the AI assistant's answer
+│   └── llm_client.py       # provider=handoff (no API; "kiro" is an alias)
 └── commands/         # one module per subcommand (use adapters only)
 ```
 
@@ -95,9 +95,9 @@ scripts/dbmig/
 ```
 
 Each phase is human-gated: the orchestrator presents the artifacts and waits for approval
-before advancing. Per phase, the split between deterministic work and Kiro intelligence:
+before advancing. Per phase, the split between deterministic work and AI-assistant intelligence:
 
-| Phase | Deterministic (dbmig) | Intelligent (Kiro) |
+| Phase | Deterministic (dbmig) | Intelligent (AI assistant) |
 |---|---|---|
 | Inception | `inventory` (object counts, tables, datatypes, code units) | compatibility assessment, migration plan |
 | Construction | `convert-schema`/`convert-code` (extract + build prompts), `apply-schema` (multi-pass apply) | **convert each object-unit/code object to target DDL** |
@@ -145,13 +145,13 @@ read-only: approvals and decisions go through the CLI or chat.
 
 ---
 
-## 4. The conversion hand-off (how Kiro is "called")
+## 4. The conversion hand-off (how the AI assistant is "called")
 
-There is **no programmatic LLM call**. Conversion is a **file-based hand-off** where Kiro is
+There is **no programmatic LLM call**. Conversion is a **file-based hand-off** where the AI assistant is
 the executor:
 
 ```
-dbmig convert-schema                          Kiro (construction skill)
+dbmig convert-schema                          AI assistant (construction skill)
 ──────────────────────────                    ─────────────────────────
 1. extract object-units (adapter)
 2. build prompt bundles  ───────────────►  3. read each prompt bundle
@@ -164,22 +164,22 @@ dbmig apply-schema  ◄───────────────────
 7. apply DDL to target (multi-pass)
 ```
 
-The "interface" between the two is just files on disk: **prompt bundles** (input to Kiro) and
+The "interface" between the two is just files on disk: **prompt bundles** (input to the AI assistant) and
 the **manifest** (work queue + per-unit status). `conversion/llm_client.py` ships only the
-`kiro` provider, whose `convert()` raises `HandoffRequired` — it never generates DDL itself.
+`handoff` provider, whose `convert()` raises `HandoffRequired` — it never generates DDL itself.
 The seam is forward-compatible: a hosted-LLM client could be added to run the loop unattended,
-but that is deliberately not built (the LLM is Kiro).
+but that is deliberately not built (the LLM is your AI assistant).
 
 **Object-units, not layers.** Extraction groups each table with its indexes, constraints
 (PK/UK/FK/CHECK), DML triggers, comments and grants into one `ObjectUnit`. Converting the unit
-as a whole lets Kiro make holistic decisions (e.g. choose an index type given a constraint).
+as a whole lets the AI assistant make holistic decisions (e.g. choose an index type given a constraint).
 PL/SQL / T-SQL code objects are a **separate pass** (`convert-code`) because they need
 different context.
 
 **Error-retry loop.** `apply-schema` is status-aware (skips already-applied units) and
 multi-pass (resolves FK ordering). When a unit fails, it writes a **remediation prompt** (the
 original prompt + the failed DDL + the exact database error) and prints `RETRY_AVAILABLE`;
-Kiro re-converts and re-applies, up to `llm.max_retries`. Units that exhaust the budget are
+the AI assistant re-converts and re-applies, up to `llm.max_retries`. Units that exhaust the budget are
 marked `needs_human` (`MAX_RETRIES_EXHAUSTED`).
 
 ---
@@ -294,7 +294,7 @@ process pool; `reconcile_values.py` normalises and compares; `value_rules.py` ap
 per-column rules. Target reads use server-side cursors, so memory does not grow with table size.
 `dms-validation` prepares the same check as an AWS DMS validation-only task and imports its result.
 
-**Equivalence testing.** `gen-tests` samples **real** source rows and asks Kiro to write test
+**Equivalence testing.** `gen-tests` samples **real** source rows and asks the AI assistant to write test
 specs (`.test.yaml`); `run-tests` executes each case on both engines **inside a transaction
 that is rolled back** — functions compared by return value, procedures by before/after
 net-effect deltas. Procedures that manage their own transaction (COMMIT/ROLLBACK/BEGIN TRAN)

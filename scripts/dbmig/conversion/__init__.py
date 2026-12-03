@@ -1,1 +1,1 @@
-"""LLM-driven conversion (the LLM is Kiro): prompt building, output parsing, hand-off."""
+"""LLM-driven conversion (the LLM is your AI assistant): prompt building, output parsing, hand-off."""

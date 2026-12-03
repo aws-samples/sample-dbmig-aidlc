@@ -183,6 +183,17 @@ def interpret(q: Dict[str, Any], raw: str, vals: Dict[str, Any]) -> Dict[str, An
             return {"status": "invalid", "error": "expected a number"}
     if t == "list":
         return {"status": "ok", "value": [x.strip() for x in re.split(r"[,\n]", raw) if x.strip()]}
+    if t == "map":       # "APP=app_v2, BILLING=billing"
+        out: Dict[str, str] = {}
+        for item in (x.strip() for x in re.split(r"[,\n]", raw)):
+            if not item:
+                continue
+            k, sep, v = item.partition("=")
+            if not sep or not k.strip() or not v.strip():
+                return {"status": "invalid",
+                        "error": f"expected SOURCE=target pairs, got '{item}'"}
+            out[k.strip().upper()] = v.strip()
+        return {"status": "ok", "value": out}
     if q.get("validate") == "env_var" and not _ENV_RE.match(raw):
         return {"status": "invalid",
                 "error": "give the NAME of an environment variable (letters, digits, _), never a password"}
@@ -399,6 +410,8 @@ def prefill(sections, conn: Dict[str, Any], mig: Dict[str, Any]) -> Dict[str, st
                     out[q["id"]] = hit
             elif isinstance(v, list):
                 out[q["id"]] = ", ".join(str(x) for x in v)
+            elif isinstance(v, dict):
+                out[q["id"]] = ", ".join(f"{k}={x}" for k, x in v.items())
             else:
                 out[q["id"]] = str(v)
     return out

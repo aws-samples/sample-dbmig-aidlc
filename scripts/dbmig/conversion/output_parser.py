@@ -1,6 +1,6 @@
 """Parse an LLM response into executable DDL.
 
-The converting LLM (Kiro) writes its answer into the unit's output ``.sql`` file.
+The converting LLM (the AI assistant) writes its answer into the unit's output ``.sql`` file.
 That answer may contain Markdown code fences or surrounding prose; this module
 extracts the runnable SQL so ``apply-schema`` can execute it directly.
 """

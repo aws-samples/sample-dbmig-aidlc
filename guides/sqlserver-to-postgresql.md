@@ -11,8 +11,8 @@
 
 A step-by-step guide to migrating a **Microsoft SQL Server** database to **PostgreSQL**
 (Aurora PostgreSQL compatible) with **dbmig-aidlc**. The `dbmig` Python package does the
-deterministic work; **Kiro performs the schema/T-SQL conversion** via the
-`db-migration-construction` skill (the LLM is Kiro).
+deterministic work; **the AI assistant performs the schema/T-SQL conversion** via the
+`db-migration-construction` skill (the LLM is your AI assistant).
 
 ## 1. Prerequisites
 
@@ -60,14 +60,14 @@ is typically `dbo` — pass it as `--schema dbo`.
 
 ## 3. Run the migration
 
-Conversationally: in Kiro say *"start a database migration from SQL Server to PostgreSQL"* —
+Conversationally: in your AI assistant say *"start a database migration from SQL Server to PostgreSQL"* —
 the orchestrator runs the phases with approval gates. Or drive the CLI:
 
 ```bash
 ./dbmig test-connection --side both
 ./dbmig inventory       --schema dbo --project myproject
 
-# Construction — Kiro converts each object-unit to PostgreSQL DDL, then apply (auto retry)
+# Construction — the AI assistant converts each object-unit to PostgreSQL DDL, then apply (auto retry)
 ./dbmig convert-schema  --schema dbo --project myproject
 ./dbmig apply-schema    --schema dbo --project myproject
 ./dbmig convert-code    --schema dbo --project myproject   # procedures/functions/views
@@ -94,7 +94,7 @@ SQL Server has no `DBMS_METADATA`-style DDL generator. The `SQLServerEngine` ada
 **reconstructs each object-unit's DDL from the system catalogs** (`INFORMATION_SCHEMA` +
 `sys.*`): a `CREATE TABLE` from column metadata, plus PK/UNIQUE/FK/CHECK constraints,
 secondary indexes, and triggers. Code objects (procedures, functions, views) come from
-`OBJECT_DEFINITION` / `sys.sql_modules`. This reconstructed DDL is the **context Kiro
+`OBJECT_DEFINITION` / `sys.sql_modules`. This reconstructed DDL is the **context the AI assistant
 converts** — faithful to the source, not necessarily byte-identical to the original script.
 
 
@@ -107,7 +107,7 @@ See [docs/questionnaire.md](../docs/questionnaire.md) and [docs/gates-and-review
 
 ## 4. SQL Server-specific things to expect
 
-The conversion (Kiro, using the SQL Server playbook + datatype map) accounts for these; the
+The conversion (the AI assistant, using the SQL Server playbook + datatype map) accounts for these; the
 validation phase tests for them:
 
 - **Schema = `dbo`** by default → a PostgreSQL schema; fold mixed-case identifiers to

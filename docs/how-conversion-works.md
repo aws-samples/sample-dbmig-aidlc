@@ -1,8 +1,8 @@
-# How conversion works — the LLM is Kiro
+# How conversion works — the LLM is the AI assistant
 
 There is **no datatype rule engine**. The `dbmig` package does the deterministic work
 (extract source object-units, build prompt bundles, apply DDL, copy data, reconcile) and
-**Kiro performs the actual schema/code conversion** via the `db-migration-construction`
+**The AI assistant performs the actual schema/code conversion** via the `db-migration-construction`
 skill. The package makes **no LLM API calls** and runs standalone for every other step.
 
 Conversion works on **object-units** — a table together with its indexes, constraints
@@ -18,7 +18,7 @@ decisions come first in that context, with the highest precedence.
 # 1) Inspect / plan
 ./dbmig inventory       --schema APP --project myproject
 
-# 2) Extract object-units + build prompt bundles (Kiro then converts each to DDL)
+# 2) Extract object-units + build prompt bundles (the AI assistant then converts each to DDL)
 ./dbmig convert-schema  --schema APP --project myproject
 #    optional subset:  --tables ORDERS,CUSTOMERS
 
@@ -45,7 +45,7 @@ decisions come first in that context, with the highest precedence.
 ./dbmig compare         --schema APP --project myproject
 #    optional second check with AWS DMS: ./dbmig dms-validation prepare | import
 
-# 8) Equivalence tests — Kiro generates cases from real data; run in a rolled-back txn
+# 8) Equivalence tests — the AI assistant generates cases from real data; run in a rolled-back txn
 ./dbmig gen-tests       --schema APP --project myproject
 ./dbmig run-tests       --schema APP --project myproject
 
@@ -59,7 +59,7 @@ Each phase ends with `./dbmig gate status` / `gate approve <phase>`; see
 ## Failures, follow-ups and retries
 
 - When a unit fails to apply, `apply-schema` writes a remediation prompt with the target
-  database's error and Kiro re-converts it, up to `llm.max_retries` (default 3). A unit still
+  database's error and the AI assistant re-converts it, up to `llm.max_retries` (default 3). A unit still
   failing becomes `needs_human` and raises a decision.
 - Conversion or test failures are, by default (silent mode), logged to
   `migrations/<project>/follow-up.yaml` and the run continues; use `--mode interactive` to be

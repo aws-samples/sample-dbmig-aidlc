@@ -160,11 +160,9 @@ _Oracle owners or SQL Server schemas, e.g. APP, BILLING_
 
 [Answer]:
 
-### Q4.4 Identifier case on the target *(optional)*
+### Q4.5 Target schema per source schema (SOURCE=target, comma-separated; blank = the source name in lower case) *(optional)*
 
-- A) Fold to lower case (no quoting needed in SQL) **(recommended)**
-- B) Preserve source case (every identifier must be double-quoted)
-- X) Other (describe)
+_e.g. APP=app_v2. On a MySQL target this is the target database._
 
 [Answer]:
 
@@ -176,7 +174,7 @@ _Oracle owners or SQL Server schemas, e.g. APP, BILLING_
 
 ### Q5.1 What should be migrated? *(optional)*
 
-- A) Schema **(recommended)**
+- A) Schema, code and data **(recommended)**
 - B) Schema and code only (no data)
 - C) Data only (the target schema exists)
 - X) Other (describe)
@@ -185,17 +183,8 @@ _Oracle owners or SQL Server schemas, e.g. APP, BILLING_
 
 ### Q5.2 How does test data reach the target? *(optional)*
 
-- A) dbmig loads it (dev/test loader, sample or full) **(recommended)**
+- A) dbmig loads every row (dev/test loader) **(recommended)**
 - B) We load it with AWS DMS (or another tool); dbmig tests what is loaded
-- X) Other (describe)
-
-[Answer]:
-
-<!-- only when data_load != dms -->
-### Q5.3 How much data should dbmig load for testing? *(optional)*
-
-- A) A sample per table (sample_rows_per_table) **(recommended)**
-- B) Every row (dev/test volumes only)
 - X) Other (describe)
 
 [Answer]:

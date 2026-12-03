@@ -91,7 +91,7 @@ def run(args) -> int:
                     "introspection yet (PostgreSQL only for now).")
         return 2
 
-    target_schema = smap.get("target_schema") or args.schema.lower()
+    target_schema = smap.get("target_schema") or config.target_schema_for(args.schema, args.project)
     try:
         catalog = target.live_schema_catalog(target_schema)
     except Exception as exc:  # noqa: BLE001

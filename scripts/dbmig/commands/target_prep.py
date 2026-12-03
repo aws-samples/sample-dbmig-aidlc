@@ -52,7 +52,8 @@ def _target(args):
 
 
 def _target_schema(ws: Path, schema: str, fallback_default: Optional[str]) -> str:
-    """Prefer the DMS SC map's target_schema, else the connection default, else lower."""
+    """Prefer the DMS SC map's target_schema, else scope.target_schemas, else the
+    connection's default_schema, else the source schema lower-cased."""
     p = ws / "01-assessment" / f"dms-sc-map-{schema.upper()}.json"
     if p.exists():
         try:
@@ -61,7 +62,8 @@ def _target_schema(ws: Path, schema: str, fallback_default: Optional[str]) -> st
                 return ts
         except (OSError, ValueError, AttributeError):   # unreadable/invalid map -> default
             pass
-    return fallback_default or schema.lower()
+    mapped = config.target_schema_map().get(schema.upper())
+    return (mapped.lower() if mapped else None) or fallback_default or schema.lower()
 
 
 # ---- capture --------------------------------------------------------------

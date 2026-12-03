@@ -11,8 +11,8 @@
 
 A step-by-step guide to migrating a **Microsoft SQL Server** database to **MySQL** (Aurora
 MySQL compatible) with **dbmig-aidlc**. The `dbmig` Python package does the deterministic
-work; **Kiro performs the schema/T-SQL conversion** via the `db-migration-construction`
-skill (the LLM is Kiro).
+work; **the AI assistant performs the schema/T-SQL conversion** via the `db-migration-construction`
+skill (the LLM is your AI assistant).
 
 ## 1. Prerequisites
 
@@ -60,7 +60,7 @@ typically `dbo` — pass it as `--schema dbo`.
 
 ## 3. Run the migration
 
-Conversationally: in Kiro say *"start a database migration from SQL Server to MySQL"* — the
+Conversationally: in your AI assistant say *"start a database migration from SQL Server to MySQL"* — the
 orchestrator runs the phases with approval gates. Or drive the CLI:
 
 ```bash
@@ -98,7 +98,7 @@ See [docs/questionnaire.md](../docs/questionnaire.md) and [docs/gates-and-review
 
 ## 4. SQL Server → MySQL specifics to expect
 
-The conversion (Kiro, using the SQL Server→MySQL playbook + datatype map) accounts for these;
+The conversion (the AI assistant, using the SQL Server→MySQL playbook + datatype map) accounts for these;
 the validation phase tests for them:
 
 - **Schema = `dbo`** → a MySQL **database**; identifiers use backticks; InnoDB; utf8mb4.

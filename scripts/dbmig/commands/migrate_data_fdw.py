@@ -247,7 +247,12 @@ def run(args) -> int:
             return 1
         target.fdw_create_stage_schema(stage)
 
-        names = _select_tables(source.list_tables(args.schema), include, exclude)
+        listed = source.list_tables(args.schema)
+        if not include:                      # --tables (explicit) wins over scope filters
+            sf = config.scope_filter()
+            listed, dropped = sf.split(listed)
+            config.note_scope(sf, dropped, "table")
+        names = _select_tables(listed, include, exclude)
         if not names:
             console.warn("no tables to migrate")
             return 0

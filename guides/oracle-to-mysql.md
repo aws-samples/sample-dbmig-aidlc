@@ -9,8 +9,8 @@
 > definition, the playbook references, and the target driver differ.
 
 A step-by-step guide to migrating an **Oracle** schema to **MySQL** (Aurora MySQL compatible)
-with **dbmig-aidlc**. The `dbmig` Python package does the deterministic work; **Kiro performs
-the schema conversion** via the `db-migration-construction` skill (the LLM is Kiro).
+with **dbmig-aidlc**. The `dbmig` Python package does the deterministic work; **the AI assistant performs
+the schema conversion** via the `db-migration-construction` skill (the LLM is your AI assistant).
 
 ## 1. Prerequisites
 
@@ -58,14 +58,14 @@ The engine pair is detected automatically from the connection engines, so conver
 
 ## 3. Run the migration
 
-Conversationally: in Kiro say *"start a database migration from Oracle to MySQL"* — the
+Conversationally: in your AI assistant say *"start a database migration from Oracle to MySQL"* — the
 orchestrator runs the phases with approval gates. Or drive the CLI:
 
 ```bash
 ./dbmig test-connection --side both
 ./dbmig inventory       --schema APP --project myproject
 
-# Construction — Kiro converts each object-unit to MySQL DDL, then apply (auto error-retry)
+# Construction — the AI assistant converts each object-unit to MySQL DDL, then apply (auto error-retry)
 ./dbmig convert-schema  --schema APP --project myproject
 ./dbmig apply-schema    --schema APP --project myproject
 ./dbmig convert-code    --schema APP --project myproject
@@ -99,7 +99,7 @@ See [docs/questionnaire.md](../docs/questionnaire.md) and [docs/gates-and-review
 
 ## 4. MySQL-specific things to expect
 
-The conversion (done by Kiro using the MySQL playbook + datatype map) accounts for these; the
+The conversion (done by the AI assistant using the MySQL playbook + datatype map) accounts for these; the
 validation phase tests for them:
 
 - **A MySQL schema is a database.** The Oracle schema (lower-cased) maps to a MySQL database;

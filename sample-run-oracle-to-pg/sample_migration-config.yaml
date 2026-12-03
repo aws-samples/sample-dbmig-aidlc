@@ -7,34 +7,20 @@ run:
 scope:
   schemas:
     - DEMO
-  object_types:
-    - tables
-    - indexes
-    - constraints
-    - sequences
-    - views
-    - functions
-    - procedures
-    - packages
-    - triggers
   include: []
   exclude: []
 
 strategy:
   mode: full
-  identifier_case: lower_case
 
 llm:
-  provider: kiro
-  model: kiro
-  max_tokens: 4096
+  provider: handoff
   max_retries: 3
   batch_row_threshold: 100000
   batch_max_units: 5
 
 testing:
   data_load: framework
-  data_volume: full
   sample_rows_per_table: 1000
   equivalence:
     column_checksums: auto
@@ -44,4 +30,3 @@ testing:
 
 cutover:
   require_rollback_plan: true
-  monitoring: true

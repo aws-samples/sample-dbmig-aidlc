@@ -2,7 +2,7 @@
 
 ```
 dbmig-aidlc/
-├── skills/                              # the framework brain (Kiro skills)
+├── skills/                              # the framework brain (skills)
 │   ├── db-migration-orchestrator/       # ENTRY — interview + phase routing + gates
 │   ├── db-migration-inception/          # assessment & planning
 │   ├── db-migration-construction/       # schema + PL/SQL conversion
@@ -24,9 +24,14 @@ dbmig-aidlc/
 │   ├── oracle-to-mysql/                 # engine.yaml, datatype-map.yaml, checks/, app/, questionnaire.yaml
 │   ├── sqlserver-to-postgresql/         # engine.yaml, datatype-map.yaml, checks/, app/, questionnaire.yaml
 │   └── sqlserver-to-mysql/              # engine.yaml, datatype-map.yaml, checks/, app/, questionnaire.yaml
+├── AGENTS.md                            # the AI-assistant rules (read by Kiro, Codex, opencode, Cursor)
+├── CLAUDE.md                            # Claude Code entry: imports AGENTS.md
+├── opencode.json                        # opencode: ask before destructive shell commands
+├── .claude/skills/, .agents/skills/     # GENERATED skill pointer stubs (scripts/sync-harness-skills.py)
 ├── scripts/
 │   ├── dbmig/                           # the Python package (./dbmig), incl. review/ (review site)
 │   ├── tests/                           # pytest suite
+│   ├── sync-harness-skills.py           # regenerates the skill stubs from skills/
 │   └── requirements.txt                 # pyyaml, oracledb, psycopg[binary], pymysql, python-tds
 ├── docs/                                # topic pages (this folder)
 ├── guides/                              # step-by-step guides, one per engine pair

@@ -1,7 +1,3 @@
----
-inclusion: always
----
-
 # dbmig-aidlc — AI-DLC database migration project
 
 This repository is an **AI-DLC-style database migration framework**. When a user asks to
@@ -88,8 +84,18 @@ so the module extends to new engine pairs without changing any skill.
 The `dbmig` Python package (`scripts/dbmig/`, run as `./dbmig <command>`) does all
 deterministic work — connect, inventory, extract, apply, copy, reconcile, test — and makes
 **no LLM API calls**. The genuinely intelligent step (schema/code conversion and equivalence
-test generation) is performed by **you (the AI assistant — Kiro or Claude Code)** via the construction/validation skills, using
-the pair's datatype map and playbook references as injected context.
+test generation) is performed by **you, the AI assistant** (Kiro, Claude Code, Codex CLI,
+opencode or Cursor), via the construction/validation skills, using the pair's datatype map and
+playbook references as injected context.
+
+## Skills
+
+The canonical skills live in `skills/<name>/SKILL.md`; paths inside a skill (e.g.
+`references/…`) are relative to its folder. `.claude/skills/` and `.agents/skills/` hold
+generated pointer stubs so Claude Code, Codex CLI, opencode and Cursor discover them by name;
+each stub only says to read the canonical file. To use a skill, read
+`skills/<name>/SKILL.md` in full and follow it. Where a skill names another skill, load that
+one the same way.
 
 ## Python environment
 

@@ -16,7 +16,8 @@ Start with the [README](../README.md), then pick the page for what you are doing
 |---|---|
 | [Conversation or questionnaire](questionnaire.md) | the optional two-round markdown questionnaire |
 | [Gates, decisions and the review site](gates-and-review.md) | recorded approvals, stale gates, decisions, `./dbmig review` |
-| [How conversion works](how-conversion-works.md) | the Kiro conversion hand-off, the full CLI pipeline, failures and retries |
+| [How conversion works](how-conversion-works.md) | the AI-assistant conversion hand-off, the full CLI pipeline, failures and retries |
+| [AI assistants](assistants.md) | Kiro, Claude Code, Codex CLI, opencode, Cursor: setup and differences |
 | [Connecting to databases](connections.md) | Python drivers, the connections file, AWS Secrets Manager |
 | [Database users and permissions](../guides/database-users-and-permissions.md) | least-privilege source and target users |
 | [Run workspaces](workspaces.md) | `--project`, multiple runs, the workspace layout |

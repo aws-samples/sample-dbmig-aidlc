@@ -1,7 +1,7 @@
 """``dbmig convert-code`` — convert PL/SQL code objects (separate pass).
 
 Packages, procedures, functions, and types need different context and often an
-iterative conversation with the LLM (Kiro), so they are handled after the
+iterative conversation with the LLM (the AI assistant), so they are handled after the
 table object-units. Same hand-off model as convert-schema.
 """
 from __future__ import annotations
@@ -124,6 +124,11 @@ def run(args) -> int:
     console.info(f"Extracting PL/SQL code objects for schema {args.schema} ...")
     try:
         objs = source.extract_code_objects(args.schema)
+        sf = config.scope_filter()
+        if sf.active:
+            kept = [o for o in objs if sf.match(o.name)]
+            config.note_scope(sf, [o.name for o in objs if not sf.match(o.name)], "code object")
+            objs = kept
         routines = source.package_routines(args.schema)
     except Exception as exc:  # noqa: BLE001
         console.err(f"extraction failed: {exc}")
@@ -215,7 +220,7 @@ def run(args) -> int:
         client.convert("")
     except HandoffRequired:
         console.info(
-            "Provider 'kiro': Kiro converts each code object from its prompt "
+            "Hand-off: the AI assistant converts each code object from its prompt "
             "bundle, writes the output_file, and sets status 'converted'. Code "
             "objects often need iterative review — convert, apply, test, refine.")
     return 0
