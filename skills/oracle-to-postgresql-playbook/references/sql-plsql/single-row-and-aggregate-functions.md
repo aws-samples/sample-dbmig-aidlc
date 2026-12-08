@@ -65,7 +65,7 @@ PostgreSQL provides an extensive set of single-row and aggregate functions. Some
 | `EXTRACT (date part)` | `EXTRACT (date part)` | Yes | `EXTRACT(YEAR FROM DATE '2017-03-07') → 2017` |
 | `LAST_DAY` | orafce `oracle.last_day` or `(date_trunc('month', d) + interval '1 month - 1 day')::date` | Yes | `→ 2024-02-29` (both verified) |
 | `MONTHS_BETWEEN` | orafce `oracle.months_between(d1, d2)` | Yes (orafce) | `oracle.months_between(date '2024-03-31', date '2024-01-15') → 2.516…` (verified). The old `DATE_PART('month', …)` subtraction is **wrong** across years and day fractions; do not use it |
-| `SYSDATE` | `LOCALTIMESTAMP(0)` or `clock_timestamp()::timestamp(0)` | Partly | `now()`/`LOCALTIMESTAMP` are fixed at **transaction start**; Oracle `SYSDATE` advances within a transaction. Use `clock_timestamp()` where code measures elapsed time. `now()` returns `timestamptz` (verified) |
+| `SYSDATE` | `(statement_timestamp() AT TIME ZONE '<source server zone>')::timestamp(0)` | Partly | `SYSDATE` is the database server's time; `LOCALTIMESTAMP` is the **session** zone's, so name the zone. `now()`/`LOCALTIMESTAMP` are fixed at **transaction start**; Oracle `SYSDATE` advances within a transaction. Use `clock_timestamp()` where code measures elapsed time. `now()` returns `timestamptz` (verified) |
 | `SYSTIMESTAMP` | `CURRENT_TIMESTAMP` / `clock_timestamp()` | Partly | Returns `timestamptz`, with the same transaction-start caveat |
 | Date subtraction | `d1 - d2` | Partly | `date - date → integer` days; `timestamp - timestamp → interval` (`'9 days 12:00:00'`, verified). Oracle returns a fractional number of days; use `extract(epoch from t1 - t2)/86400` |
 | `LOCALTIMESTAMP` | `LOCALTIMESTAMP` | Yes | Current date/time in session time zone as TIMESTAMP |

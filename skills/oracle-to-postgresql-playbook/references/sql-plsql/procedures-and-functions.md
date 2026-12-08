@@ -201,6 +201,6 @@ SELECT id, g FROM emps, LATERAL generate_series(1,5) AS g;
 - Use dollar-quoting `$$ … $$` and `LANGUAGE PLPGSQL`.
 - `SELECT … INTO` → `SELECT … INTO STRICT` to mimic Oracle's NO_DATA_FOUND/TOO_MANY_ROWS behavior.
 - `DBMS_OUTPUT.PUT_LINE` → `RAISE DEBUG/NOTICE`; `RAISE_APPLICATION_ERROR(-20001, msg)` → `RAISE EXCEPTION '%', msg USING ERRCODE = 'P2001'` (or the generic `'P0001'`). Avoid `ERRCODE '20001'`: it is accepted, but class `20` is the SQL-standard `case_not_found` class, so handlers and drivers misclassify it. Keep one consistent mapping table of `-20xxx` → custom SQLSTATE for the whole migration.
-- `SQLCODE` → `SQLSTATE`. `LISTAGG` → `STRING_AGG`. `SYSDATE` → `LOCALTIMESTAMP(0)` / `NOW()`. `NUMBER` → `NUMERIC` (use `DOUBLE PRECISION` only for genuinely floating-point values; the SCT-style examples above use it, which can change results). `VARCHAR2` → `CHARACTER VARYING`.
+- `SQLCODE` → `SQLSTATE`. `LISTAGG` → `STRING_AGG`. `SYSDATE` → `(statement_timestamp() AT TIME ZONE '<source server zone>')::timestamp(0)` (not `LOCALTIMESTAMP`, which follows the session zone). `NUMBER` → `NUMERIC` (use `DOUBLE PRECISION` only for genuinely floating-point values; the SCT-style examples above use it, which can change results). `VARCHAR2` → `CHARACTER VARYING`.
 - **Packages have no equivalent** — flatten to functions; SCT uses `pkg$member` naming.
 - Remove `COMMIT`/`ROLLBACK` from anything converted to a **function**. In procedures they are allowed, with the restrictions in "Transaction control in procedures".
