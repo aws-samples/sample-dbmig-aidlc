@@ -119,4 +119,4 @@ aws rds modify-db-cluster ^
 - Major version upgrades require `--allow-major-version-upgrade` and a version-compatible parameter group; reboot after upgrade to apply a newly associated parameter group.
 - Choosing **Apply immediately** can cause an outage; otherwise changes apply in the maintenance window.
 - **New migrations should target Aurora PostgreSQL 18** (latest major; 18.3/18.4/18.6 available at validation, 2026-10-29) to avoid a near-term major upgrade.
-- Prefer **RDS Blue/Green Deployments** for later major upgrades (switchover typically under a minute). Run `ANALYZE` after any major upgrade. Versions past end of standard support incur RDS Extended Support charges.
+- Prefer **RDS Blue/Green Deployments** for later major upgrades. The switchover has a timeout you set (30–3,600 seconds, default 300, per [Switching a blue/green deployment](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments-switching.html)); measure the actual switchover time in a test run. Run `ANALYZE` after any major upgrade. Versions past end of standard support incur RDS Extended Support charges.

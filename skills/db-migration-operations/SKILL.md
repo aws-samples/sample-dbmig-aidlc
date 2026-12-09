@@ -60,7 +60,10 @@ should use AWS DMS.
 
 ## Step 2 — Cutover runbook
 Write `04-operations/cutover-runbook.md` as an ordered, time-estimated checklist:
-1. Pre-cutover: final schema diff, target capacity check, backups/snapshots, freeze changes.
+1. Pre-cutover: final schema diff, target capacity check, backups/snapshots, freeze changes,
+   and the **time zones** agreed in decision `time_zone_alignment`: the target's time zone
+   parameter (PostgreSQL `timezone`, MySQL `time_zone`) and the application's session zone
+   (JVM `user.timezone`; MySQL `serverTimezone`). Verify with `./dbmig test-connection`.
 2. Data: final sync / DMS cutover, then **identity/sequence reset** — generated, not
    hand-written (see below).
 3. Application: connection-string / driver switch (note JDBC/ODBC differences), feature flags.

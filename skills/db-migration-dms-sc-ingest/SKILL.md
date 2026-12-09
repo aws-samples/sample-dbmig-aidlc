@@ -45,7 +45,9 @@ Confirm, asking only for what is missing:
      `aws s3 cp s3://<dms-sc-bucket>/<migration-project-name>/ ./dms-sc-project/ --recursive
      --exclude "*.zip" --exclude "*.pdf"` — then use `--dms-sc-dir ./dms-sc-project`.
 2. **Connection file** — `connections.yaml` pointing at the source and the **live target**
-   (the one DMS SC applied to). Test it: `./dbmig test-connection --side both`.
+   (the one DMS SC applied to). Test it: `./dbmig test-connection --side both --project <P>`;
+   it also compares the time zones and records decision `time_zone_alignment` when they
+   differ (see the inception skill, step 1).
 3. **Project name** — the `migrations/<project>/` workspace.
 4. **Data movement owner** — `framework` (our `migrate-data`, dev/test) or `dms` (an AWS DMS
    task loads data). This decides who owns the load, but the secondary-object drop/restore

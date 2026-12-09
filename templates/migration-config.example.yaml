@@ -107,3 +107,14 @@ testing:
 # rollback-plan.md unless this is false.
 cutover:
   require_rollback_plan: true
+
+# Time zones. Oracle SYSDATE / SQL Server GETDATE() return the SOURCE SERVER's local time;
+# the converted code keeps native functions (PostgreSQL LOCALTIMESTAMP, MySQL NOW()), which
+# return the SESSION's local time. ./dbmig test-connection compares the source server zone
+# (detected as an offset), the target's default zone (detected) and these settings, and
+# --project <P> records a decision (time_zone_alignment) when they differ.
+time_zone:
+  source:                      # IANA name of the source server's zone, e.g. Australia/Sydney
+                               # (needed to compare daylight-saving changes; blank = offset only)
+  client:                      # zone the application sessions use (e.g. the JVM's
+                               # user.timezone); run-tests sets the target session to it

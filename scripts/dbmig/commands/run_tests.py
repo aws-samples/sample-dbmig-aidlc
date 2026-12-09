@@ -213,6 +213,21 @@ def run(args) -> int:
         console.err(str(exc))
         return 2
 
+    # Run both sides in the application's session zone (time_zone.client), so the
+    # tests see what the application will: converted LOCALTIMESTAMP / NOW() follow it,
+    # source SYSDATE / GETDATE() do not.
+    client_tz = (mig.get("time_zone") or {}).get("client")
+    if client_tz:
+        for side, eng in (("source", src), ("target", tgt)):
+            try:
+                if eng.set_session_time_zone(str(client_tz)):
+                    console.info(f"{side} session time zone: {client_tz} (time_zone.client)")
+            except Exception as exc:  # noqa: BLE001
+                console.warn(f"could not set the {side} session time zone to {client_tz}: {exc}")
+    else:
+        console.info("target session time zone: the server default (set time_zone.client "
+                     "to test in the application's zone)")
+
     # The source login is often NOT the schema owner (e.g. Oracle 'admin' vs
     # 'DEMO'), so unqualified probe SQL would fail (ORA-00942). Point the source
     # session at the schema under test; a no-op for engines without the concept.

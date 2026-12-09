@@ -636,6 +636,23 @@ class OracleEngine(SourceEngine):
     def server_version(self) -> str:
         return server_version(self.connection)
 
+    def server_time_zone(self):
+        # SYSDATE and SYSTIMESTAMP use the database server's operating-system zone,
+        # whatever the session time zone is. Oracle reports it only as an offset.
+        off = self.scalar(
+            "SELECT EXTRACT(TIMEZONE_HOUR FROM SYSTIMESTAMP) * 60 "
+            "+ EXTRACT(TIMEZONE_MINUTE FROM SYSTIMESTAMP) FROM dual")
+        return {"name": None, "offset_minutes": int(off) if off is not None else None,
+                "hint": "offset of SYSTIMESTAMP (the server operating-system zone SYSDATE uses)"}
+
+    def set_session_time_zone(self, zone):
+        from ..timezones import safe_zone_name
+        # ALTER SESSION cannot bind a value, so the name is bound into a PL/SQL block and
+        # quoted there by DBMS_ASSERT; it is also checked for zone-name characters first.
+        self.execute("BEGIN EXECUTE IMMEDIATE 'ALTER SESSION SET TIME_ZONE = ' "
+                     "|| DBMS_ASSERT.ENQUOTE_LITERAL(:z); END;", {"z": safe_zone_name(zone)})
+        return True
+
     def _detect_major_version(self):
         # oracledb exposes the server version on the connection in both modes.
         return SourceEngine.parse_major_version(getattr(self.connection, "version", None))

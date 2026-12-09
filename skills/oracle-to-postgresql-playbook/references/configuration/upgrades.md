@@ -144,7 +144,7 @@ aws rds modify-db-cluster ^
 ### Aurora PostgreSQL 18 notes (validated on 18.6, 2026-10-29)
 
 - **Start a new migration on the latest major version** (Aurora PostgreSQL 18, available here as 18.3, 18.4 and 18.6). It has the most new features and the longest standard-support window before a forced major upgrade. Converting to an older major version only adds a future upgrade project.
-- For later major upgrades, prefer an **Amazon RDS Blue/Green Deployment** (logical replication to a green cluster on the new version, then a switchover of typically under a minute) over an in-place `modify-db-cluster`. Run in-place upgrades only when a longer outage is acceptable.
+- For later major upgrades, prefer an **Amazon RDS Blue/Green Deployment** (logical replication to a green cluster on the new version, then a switchover with a timeout you set, 30–3,600 seconds, default 300, per [Switching a blue/green deployment](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/blue-green-deployments-switching.html); measure it in a test run) over an in-place `modify-db-cluster`. Run in-place upgrades only when a longer outage is acceptable.
 - Run `ANALYZE` on every database after a major upgrade (or use `vacuumdb --all --analyze-in-stages`) before you trust performance numbers.
 - Check extensions before upgrading: `SELECT * FROM pg_available_extension_versions` on the target version, and update or drop extensions that are not available there.
 - Major versions that pass end of standard support move to paid **RDS Extended Support** unless upgraded. Plan the next upgrade at go-live.

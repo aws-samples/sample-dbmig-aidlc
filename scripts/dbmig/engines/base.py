@@ -318,6 +318,18 @@ class Engine(ABC):
         ``test-connection``). Engines override; the default has none."""
         return []
 
+    def server_time_zone(self) -> Optional[Dict[str, Any]]:
+        """The zone this server's "current time" functions use, for the time zone
+        alignment check: ``{name, offset_minutes, hint}``. Sources report the
+        operating-system zone behind SYSDATE / GETDATE(); targets the default session
+        zone. None when the engine cannot tell."""
+        return None
+
+    def set_session_time_zone(self, zone: str) -> bool:
+        """Set this session's time zone (run-tests uses the application's zone).
+        Returns False for engines without a session zone (SQL Server)."""
+        return False
+
     def ping(self) -> bool:
         return self.scalar(self.ping_sql()) == 1
 

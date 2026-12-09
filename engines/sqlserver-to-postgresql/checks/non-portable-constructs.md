@@ -180,3 +180,23 @@ collation (no `LIKE` support before PostgreSQL 18); (c) keep case-sensitive and 
   an earlier run passed only because `citext` was already installed).
 - `citext = text_parameter` stays case-sensitive (the text-typed parameter wins); only `LIKE`,
   and `=` between two citext values, ignore case. Flag equality lookups on those columns.
+
+## 18. Server time (GETDATE(), SYSDATETIME()) and time zones
+
+- `GETDATE()` / `CURRENT_TIMESTAMP` → `LOCALTIMESTAMP(3)`; `SYSDATETIME()` → `LOCALTIMESTAMP`;
+  `GETUTCDATE()` / `SYSUTCDATETIME()` → `(now() AT TIME ZONE 'UTC')`; `SYSDATETIMEOFFSET()` →
+  `CURRENT_TIMESTAMP`. The time zones are checked at Inception (`./dbmig test-connection --project <P>`, decision `time_zone_alignment`), so convert with native functions: no `AT TIME ZONE`, no wrapper functions. Only when that decision is answered **explicit**, write
+  `(statement_timestamp() AT TIME ZONE '<source zone>')::timestamp(3)` with the zone it names.
+- Why it is checked: `GETDATE()` is the server's local time, and SQL Server has no session time
+  zone, so the source application never saw a client-dependent time. PostgreSQL
+  `LOCALTIMESTAMP` (and `now()` stored in a `timestamp`) is the session's local time, which the
+  client sets (PostgreSQL JDBC uses the JVM's zone).
+- **Timing differs.** SQL Server `GETDATE()` is evaluated once per SQL statement and again for every
+  procedural evaluation, so it advances inside a transaction. PostgreSQL `now()` and
+  `LOCALTIMESTAMP` are fixed at transaction start (in a procedure, until its next `COMMIT`), and
+  `statement_timestamp()` is fixed for the whole `CALL`. Where code reads the time more than once
+  and needs it to move (loops waiting for a deadline, elapsed-time measurement, step logging,
+  code after a wait), assign `clock_timestamp()::timestamp(0)` to a variable and use the
+  variable. Never put `clock_timestamp()` itself in a `WHERE` clause: it is volatile, so
+  PostgreSQL cannot use an index for it (verified on PostgreSQL 18: Seq Scan instead of Index
+  Only Scan). Note each such site in the conversion log.

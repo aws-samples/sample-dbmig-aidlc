@@ -118,7 +118,7 @@ gotchas:
   - "RAISE_APPLICATION_ERROR(-n,'msg') -> SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='msg'."
   - "PL/SQL PIPELINED table function -> a PROCEDURE that returns a result set (plain SELECT); 'FETCH FIRST n ROWS ONLY' -> 'LIMIT n' (LIMIT accepts a routine parameter)."
   - "EXCEPTION WHEN NO_DATA_FOUND -> DECLARE CONTINUE HANDLER FOR NOT FOUND (set a default); SELECT..INTO with no row otherwise leaves the variable unset."
-  - "SYSDATE/SYSTIMESTAMP -> NOW(6); date arithmetic 'SYSDATE - n' -> DATE_SUB(NOW(6), INTERVAL n DAY); TRUNC(date) -> DATE(); RETURNING id INTO -> LAST_INSERT_ID(); REGEXP_LIKE -> REGEXP; REGEXP_REPLACE exists in MySQL 8."
+  - "SYSDATE -> NOW(), SYSTIMESTAMP -> NOW(6), never MySQL SYSDATE(); date arithmetic 'SYSDATE - n' -> DATE_SUB(NOW(), INTERVAL n DAY); TRUNC(date) -> DATE(); RETURNING id INTO -> LAST_INSERT_ID(); REGEXP_LIKE -> REGEXP; REGEXP_REPLACE exists in MySQL 8."
   - "A stored FUNCTION that modifies data needs log_bin_trust_function_creators=ON when binary logging is enabled (ERROR 1418 at CREATE). Aurora MySQL usually has log_bin OFF, so it is allowed; otherwise prefer a PROCEDURE."
   - "Triggers must be created in the table's schema: qualify the trigger name (CREATE TRIGGER demo.t ... ON demo.tbl) or the default DB will mismatch (ERROR 1435 'Trigger in wrong schema'). A trigger BEFORE INSERT OR UPDATE -> two single-statement triggers (one per event); keep them single-statement so the ; splitter does not break BEGIN..END."
   - "DDL auto-commits in MySQL (no transactional rollback). A unit that fails part-way leaves earlier statements committed, so a naive re-run hits 'duplicate' errors — drop the partial objects before retrying."

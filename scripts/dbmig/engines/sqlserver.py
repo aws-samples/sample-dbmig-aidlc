@@ -122,6 +122,25 @@ class SQLServerEngine(SourceEngine):
         v = SourceEngine.parse_major_version(value)
         return cls._YEAR_TO_MAJOR.get(v, v) if v is not None else None
 
+    # CURRENT_TIMEZONE() (the Windows zone description) first shipped in SQL Server 2019.
+    CURRENT_TIMEZONE_MIN_MAJOR = 15
+
+    def server_time_zone(self):
+        # GETDATE()/SYSDATETIME() are the server's operating-system local time; SQL
+        # Server has no session time zone. SYSDATETIMEOFFSET() exists from 2008.
+        off = self.scalar("SELECT DATEPART(TZOFFSET, SYSDATETIMEOFFSET())")
+        hint = "offset of SYSDATETIMEOFFSET() (the server zone GETDATE() uses)"
+        v = self.major_version()
+        if v is not None and v >= self.CURRENT_TIMEZONE_MIN_MAJOR:
+            try:
+                desc = self.scalar("SELECT CURRENT_TIMEZONE()")
+                if desc:
+                    hint = f"{desc} (CURRENT_TIMEZONE(); map it to an IANA name for time_zone.source)"
+            except Exception:  # noqa: BLE001 - e.g. a restricted login; the offset is enough
+                pass
+        return {"name": None, "offset_minutes": int(off) if off is not None else None,
+                "hint": hint}
+
     def _detect_major_version(self) -> Optional[int]:
         # SERVERPROPERTY('ProductMajorVersion') does not exist on 2008/2008 R2;
         # 'ProductVersion' ('10.50.6000.34') does on every version.

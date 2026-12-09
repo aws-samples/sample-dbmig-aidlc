@@ -20,7 +20,7 @@ source:
 
 target:
   jdbc:
-    url_pattern: "jdbc:mysql://<host>:<port>/<database>?useSSL=true&requireSSL=true&serverTimezone=UTC"
+    url_pattern: "jdbc:mysql://<host>:<port>/<database>?useSSL=true&requireSSL=true&serverTimezone=<target time_zone>"
     driver_class: "com.mysql.cj.jdbc.Driver"
     maven: {group: "com.mysql", artifact: "mysql-connector-j"}
     hibernate_dialect: "org.hibernate.dialect.MySQLDialect"
@@ -30,7 +30,8 @@ target:
       A SQL Server SCHEMA (dbo, Sales, Person) becomes a MySQL DATABASE, so a single SQL Server
       database with several schemas becomes several MySQL databases. Cross-schema queries become
       cross-database queries with qualified names, and the app's default database must be chosen
-      deliberately. Set serverTimezone explicitly or timestamps shift.
+      deliberately. Set serverTimezone explicitly to the target's time_zone (the zone settled by
+      decision time_zone_alignment; UTC on Aurora by default) or timestamps shift.
   dotnet:
     provider: "MySql.Data.MySqlClient (or MySqlConnector)"
     conn_pattern: "Server=<host>;Port=<port>;Database=<database>;Uid=<user>;Pwd=<pw>;SslMode=Required;"

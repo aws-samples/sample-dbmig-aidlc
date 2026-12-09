@@ -25,8 +25,19 @@ definition is `engines/<pair>/` and the knowledge base is `skills/<pair>-playboo
 Ensure the repo virtual environment exists (`.venv/`; if not, create it per the orchestrator's
 pre-flight: `python3 -m venv .venv && .venv/bin/pip install -e scripts/` — never a global
 `pip install`), then run
-`./dbmig test-connection --side both`. Record driver versions and connectivity
-status into `01-assessment/preflight.md`. Stop if it fails. (No native client tools are
+`./dbmig test-connection --side both --project <P>`. Record driver versions, connectivity
+status and the **time zones** it prints (source server, target default, client session) into
+`01-assessment/preflight.md`. Stop if it fails.
+
+**Time zones.** Converted `SYSDATE`/`GETDATE()` code uses native functions (PostgreSQL
+`LOCALTIMESTAMP`, MySQL `NOW()`), which follow the session zone, while the source returned the
+source server's zone. So the zones are checked here instead of in code: when they differ,
+`test-connection --project` records decision `time_zone_alignment` (align / utc / explicit /
+accept; a questionnaire policy may answer it). Present it with the other decisions. The source
+server is detected only as an offset: ask for its region name (`time_zone.source`, e.g.
+`Australia/Sydney`) so daylight-saving changes are compared, and for the application's session
+zone (`time_zone.client`; PostgreSQL JDBC uses the JVM's zone). Re-run the command after the
+user fixes a setting: an open decision is withdrawn once the zones agree. (No native client tools are
 used — connectivity is via Python drivers.)
 
 ### 2. Inventory the source
@@ -85,6 +96,8 @@ Write `01-assessment/migration-plan.md` with:
   tested independently (AI-DLC parallel construction principle).
 - Testing approach: data path (`framework` vs `dms`), and which equivalence checks apply.
 - Cutover approach (high level; detailed in Operations).
+- Time zones: the three zones, the comparison result and the `time_zone_alignment` decision
+  (or "aligned"), plus the follow-up it implies (target parameter, application JVM zone).
 - Open questions / decisions needed from the user.
 
 ## Gate

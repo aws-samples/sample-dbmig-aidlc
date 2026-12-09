@@ -92,7 +92,7 @@ DO $$
 - Wrap the block in `DO $$ … $$;` — there is no bare `BEGIN … END; /` anonymous block in PG.
 - Loop variables must be explicitly declared (e.g., `v RECORD;`) in PL/pgSQL; Oracle implicitly declares the FOR-loop variable.
 - `DBMS_OUTPUT.PUT_LINE` → `RAISE NOTICE`/`RAISE DEBUG`; enable output with `SET CLIENT_MIN_MESSAGES` instead of `SET SERVEROUTPUT ON`.
-- `SYSDATE` → `now()` (transaction start time) or `clock_timestamp()` (wall clock), cast to `timestamp(0)` if seconds precision matters.
+- `SYSDATE` → `LOCALTIMESTAMP(0)` (transaction start time, session zone) or `clock_timestamp()::timestamp(0)` (wall clock) where the time must advance.
 - **NULL concatenation differs:** Oracle treats NULL as an empty string in `||` (`'a'||NULL = 'a'`). PostgreSQL returns NULL (`'a' || NULL` is NULL, verified). Convert `||` chains whose operands can be NULL to `concat(...)` / `concat_ws(...)`, which skip NULLs (verified: `concat('a', NULL) = 'a'`).
 - `SQLERRM` is available in both for exception messages.
 - Type names differ (`NUMBER`→`NUMERIC` (exact; preferred over `DOUBLE PRECISION` unless the value is truly floating-point), `VARCHAR2`→`CHARACTER VARYING`).

@@ -42,6 +42,11 @@ target:
     notes: >
       Prefer sslmode=require in the URL for Aurora/RDS. Hibernate 6 auto-detects the
       dialect, so the explicit dialect property may simply be removed rather than swapped.
+      Session time zone: PostgreSQL JDBC sends the JVM's zone (user.timezone) as TimeZone when it
+      connects, and that wins over the server parameter and ALTER DATABASE/ROLE settings, so
+      LOCALTIMESTAMP in converted code follows the application servers. Make the JVM zone match
+      the zone settled by decision time_zone_alignment (-Duser.timezone=<zone>), or run
+      SET TIME ZONE '<zone>' on each new connection (e.g. the pool's connection-init SQL).
   dotnet:
     provider: "Npgsql"
     conn_pattern: "Host=<host>;Port=<port>;Database=<database>;Username=<user>;Password=<pw>;SearchPath=<schema>;SSL Mode=Require"

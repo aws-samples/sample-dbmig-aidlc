@@ -65,7 +65,7 @@ PostgreSQL provides an extensive set of single-row and aggregate functions. Some
 | `EXTRACT (date part)` | `EXTRACT (date part)` | Yes | `EXTRACT(YEAR FROM DATE '2017-03-07') → 2017` |
 | `LAST_DAY` | orafce `oracle.last_day` or `(date_trunc('month', d) + interval '1 month - 1 day')::date` | Yes | `→ 2024-02-29` (both verified) |
 | `MONTHS_BETWEEN` | orafce `oracle.months_between(d1, d2)` | Yes (orafce) | `oracle.months_between(date '2024-03-31', date '2024-01-15') → 2.516…` (verified). The old `DATE_PART('month', …)` subtraction is **wrong** across years and day fractions; do not use it |
-| `SYSDATE` | `(statement_timestamp() AT TIME ZONE '<source server zone>')::timestamp(0)` | Partly | `SYSDATE` is the database server's time; `LOCALTIMESTAMP` is the **session** zone's, so name the zone. `now()`/`LOCALTIMESTAMP` are fixed at **transaction start**; Oracle `SYSDATE` advances within a transaction. Use `clock_timestamp()` where code measures elapsed time. `now()` returns `timestamptz` (verified) |
+| `SYSDATE` | `LOCALTIMESTAMP(0)`, or `clock_timestamp()::timestamp(0)` where it must advance | Partly | `SYSDATE` is the database server's local time; `LOCALTIMESTAMP` is the **session** zone's, so the zones are checked at Inception (decision `time_zone_alignment`) instead of in code. `now()`/`LOCALTIMESTAMP` are fixed at **transaction start**; Oracle `SYSDATE` advances within a transaction. Use `clock_timestamp()` in a variable where code measures elapsed time (it is volatile: not in a `WHERE`, no index use). `now()` returns `timestamptz` (verified) |
 | `SYSTIMESTAMP` | `CURRENT_TIMESTAMP` / `clock_timestamp()` | Partly | Returns `timestamptz`, with the same transaction-start caveat |
 | Date subtraction | `d1 - d2` | Partly | `date - date → integer` days; `timestamp - timestamp → interval` (`'9 days 12:00:00'`, verified). Oracle returns a fractional number of days; use `extract(epoch from t1 - t2)/86400` |
 | `LOCALTIMESTAMP` | `LOCALTIMESTAMP` | Yes | Current date/time in session time zone as TIMESTAMP |
@@ -141,7 +141,7 @@ SELECT REGEXP_MATCH('foobarbequebaz','bar.*que');
 - Most numeric and basic aggregate functions map 1:1 and convert automatically.
 - Watch out for functions that share a name but differ in behavior: **`DECODE`** (binary decode in PG, not IF-THEN-ELSE) and **`CONCAT`**/**`SUBSTR`**/**`TRIM`** (partial equivalency).
 - `NVL` → `COALESCE`; `NVL2` → `CASE`.
-- Date arithmetic: replace `ADD_MONTHS`, `MONTHS_BETWEEN`, `LAST_DAY`, `SYSDATE`, `SYSTIMESTAMP`, `TRUNC(date)` with `interval` math, `now()`, and `date_trunc`.
+- Date arithmetic: replace `ADD_MONTHS`, `MONTHS_BETWEEN`, `LAST_DAY`, `SYSDATE`, `SYSTIMESTAMP`, `TRUNC(date)` with `interval` math, `LOCALTIMESTAMP(0)`, and `date_trunc`.
 - `LISTAGG` → `STRING_AGG` with the `ORDER BY` **inside** the aggregate call.
 - `SYS_GUID` → `gen_random_uuid()` or `uuidv7()` (PG 18). No extension needed.
 - **Oracle regex functions are native since PG 15**: `REGEXP_LIKE`, `REGEXP_COUNT`, `REGEXP_INSTR`, `REGEXP_SUBSTR` (verified on 18.6), plus `REGEXP_REPLACE`. Most Oracle regex calls convert unchanged. Check flags (`'i'`, `'c'`, `'n'`, `'m'`) and back-references.

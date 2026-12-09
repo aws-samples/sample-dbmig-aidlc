@@ -122,7 +122,7 @@ identifiers:
 gotchas:
   - "IDENTITY columns -> GENERATED ... AS IDENTITY or sequences; reset after data load."
   - "CLUSTERED indexes have no PostgreSQL equivalent (use CLUSTER command); PK stays a normal index."
-  - "GETDATE()->now()/CURRENT_TIMESTAMP, ISNULL->COALESCE, LEN->length, TOP n->LIMIT, + concat->||."
+  - "GETDATE()->LOCALTIMESTAMP(3), GETUTCDATE()->(now() AT TIME ZONE 'UTC'), ISNULL->COALESCE, LEN->length, TOP n->LIMIT, + concat->||."
   - "Default collation case-insensitivity differs; PostgreSQL is case-sensitive."
   - "money/datetime rounding differences; rowversion is NOT a timestamp."
   - "T-SQL procedures/funcs -> PL/pgSQL; @@IDENTITY/SCOPE_IDENTITY -> RETURNING/currval."

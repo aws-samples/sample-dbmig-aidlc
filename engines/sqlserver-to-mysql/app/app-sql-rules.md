@@ -131,7 +131,8 @@ return different results — convert **and** raise it in the change plan.
   cross-schema joins become cross-database and the default database must be chosen deliberately.
 - **`@GeneratedValue`** → `GenerationType.IDENTITY` for `AUTO_INCREMENT`.
 - **Bracketed identifiers** `[Order]` → backticks; `order` is reserved.
-- **`serverTimezone`** must be set explicitly or timestamps shift.
+- **`serverTimezone`** must be set explicitly to the target's `time_zone` (the zone settled by
+  decision `time_zone_alignment`), or timestamps shift.
 - **`ddl-auto` / `EnsureCreated`** — keep off.
 
 ---

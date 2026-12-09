@@ -45,7 +45,7 @@ one side between runs and is **not** comparable across engines; the numeric aggr
   `ISNULL`→`COALESCE` and concatenation with NULL.
 - **IDENTITY / SCOPE_IDENTITY()**: maps to `GENERATED AS IDENTITY` / `RETURNING` /
   `currval` — verify generated keys.
-- **Dates**: `GETDATE()`→`now()`, `DATEADD/DATEDIFF`→interval arithmetic; `datetime`
+- **Dates**: `GETDATE()`→`LOCALTIMESTAMP(3)` (session zone), `DATEADD/DATEDIFF`→interval arithmetic; `datetime`
   rounding (~3.33 ms) vs `timestamp`.
 - **rowversion/timestamp** is a binary row-version, NOT a datetime.
 - **MERGE**: native in PostgreSQL 15+, else `INSERT ... ON CONFLICT`.

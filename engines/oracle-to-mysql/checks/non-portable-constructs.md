@@ -26,7 +26,7 @@ MySQL procedure/function parameters cannot have default values. Drop Oracle
 ## 4. PL/SQL → MySQL SQL/PSM idioms
 - `RAISE_APPLICATION_ERROR(-n,'msg')` → `SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='msg'`.
 - `EXCEPTION WHEN NO_DATA_FOUND` → `DECLARE CONTINUE HANDLER FOR NOT FOUND SET ...`.
-- `SYSDATE`/`SYSTIMESTAMP` → `NOW(6)`; `SYSDATE - n` → `DATE_SUB(NOW(6), INTERVAL n DAY)`;
+- `SYSDATE` → `NOW()`, `SYSTIMESTAMP` → `NOW(6)` (see §14); `SYSDATE - n` → `DATE_SUB(NOW(), INTERVAL n DAY)`;
   `TRUNC(d)` → `DATE(d)`; `NVL` → `COALESCE`/`IFNULL`; `||` → `CONCAT` (wrap with IFNULL to keep
   Oracle's NULL-as-empty concat); `RETURNING id INTO` → `LAST_INSERT_ID()`.
 - `REGEXP_LIKE(x,p)` → `x REGEXP p` (escape backslashes for the MySQL string literal);
@@ -145,3 +145,20 @@ functions). Points that bite on MySQL specifically:
   which surfaces pre-existing rot in the source schema. Expect some views to be dead code.
 - `ROWNUM` → `LIMIT`; `(+)` outer joins → ANSI `LEFT JOIN`; `DUAL` exists in MySQL (harmless).
 - Keep the explicit column list, lower-cased consistently with the body.
+
+## 14. Server time (SYSDATE, SYSTIMESTAMP) and time zones
+
+- `SYSDATE` → `NOW()`; `SYSTIMESTAMP` → `NOW(6)` (MySQL has no time-zone-aware type; the offset
+  is dropped). The time zones are checked at Inception (`./dbmig test-connection --project <P>`, decision `time_zone_alignment`), so convert with native functions: no `AT TIME ZONE`, no wrapper functions. Only when that decision is answered **explicit**, write
+  `CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '<source zone>')` with the zone it names (named zones are
+  loaded on Aurora MySQL).
+- Why it is checked: `SYSDATE` is the source server's local time; MySQL `NOW()` is the local time
+  of the session `time_zone`, which starts at the server's `time_zone` parameter (UTC on Aurora
+  by default). `DATETIME` stores no zone, so stored values keep the source server's local time.
+- **Timing.** MySQL `NOW()` is the start time of the current statement, also for each
+  statement inside a stored procedure (a stored function or trigger gets its calling statement's
+  start), which matches Oracle `SYSDATE` closely. Never use MySQL `SYSDATE()`: it changes during a statement,
+  prevents an index range scan, and is unsafe for statement-based binary logging.
+- Default `NOW()` has whole seconds. Use `NOW(n)` only for a column with `n` fractional digits:
+  storing more digits than the column has ROUNDS (it can move to the next second), unlike the
+  source, which truncates.

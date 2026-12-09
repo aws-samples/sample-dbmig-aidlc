@@ -154,6 +154,11 @@ compare before/after deltas per probe (tolerance/normalization from
 `testing.equivalence`). Results go to `03-validation/equivalence-report-<S>.yaml` (+ `.md`).
 Failures are logged to the follow-up file (silent) or prompted (interactive).
 
+With `time_zone.client` set, both sessions run in that zone (the application's), so a
+converted `LOCALTIMESTAMP`/`NOW()` that disagrees with the source's `SYSDATE`/`GETDATE()`
+shows up as a failure. Without it the target session uses the server default; say so in the
+report when the `time_zone_alignment` decision is open or the client zone is unknown.
+
 **Re-runs keep the ledger honest automatically:** a case that failed earlier and passes now
 has its `follow-up.yaml` item set to `resolved` (with timestamp); a case that fails again
 updates its existing open item (`occurrences`) instead of adding a duplicate. `compare` does

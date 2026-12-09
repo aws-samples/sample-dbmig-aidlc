@@ -51,7 +51,7 @@ Aurora MySQL provides a richer set of scalar date/time functions than SQL Server
 - `EOMONTH(d)` → `LAST_DAY(d)`; `DATEFROMPARTS(y, m, d)` → `MAKEDATE(y, 1) + INTERVAL m-1 MONTH + INTERVAL d-1 DAY` or `STR_TO_DATE(CONCAT_WS('-', y, m, d), '%Y-%m-%d')`; `ISDATE(s)` → `STR_TO_DATE(s, fmt) IS NOT NULL` (invalid dates return NULL, verified).
 - `DATEPART(weekday, d)` depends on `DATEFIRST` (default 7 = Sunday first → Sunday = 1); MySQL `DAYOFWEEK(d)` has Sunday = 1 (matches the default), `WEEKDAY(d)` has Monday = 0 (verified). Code that changed `DATEFIRST` needs explicit arithmetic.
 - `SYSDATETIMEOFFSET()`/`AT TIME ZONE` → `CONVERT_TZ(…, 'UTC', 'Europe/Paris')` (named zones are pre-loaded on Aurora); the server runs in UTC.
-- `GETDATE()` inside a long procedure: MySQL `NOW()` is fixed per **statement** (not per batch); use `SYSDATE()` for wall-clock time.
+- `GETDATE()` inside a long procedure: MySQL `NOW()` is fixed per **statement** (not per batch), like `GETDATE()`. Correction: do not use `SYSDATE()`; it changes during a statement, prevents an index range scan and is unsafe for statement-based binary logging. `NOW()` follows the session `time_zone`; the zones are checked at Inception (decision `time_zone_alignment`).
 - `DATEADD` → `DATE_ADD`/`DATE_SUB`/`TIMESTAMPADD`; argument order and syntax differ and require a rewrite (uses `INTERVAL n UNIT`).
 - `CAST`/`CONVERT` in Aurora MySQL are **not** used for style conversion; use `DATE_FORMAT` / `TIME_FORMAT`.
 - `DATEPART` → `EXTRACT` (e.g. `EXTRACT(YEAR FROM NOW())`) or individual part functions.

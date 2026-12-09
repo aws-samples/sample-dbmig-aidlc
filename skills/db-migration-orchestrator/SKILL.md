@@ -173,6 +173,11 @@ environment** (`.venv/`), never from the user's global Python:
 - If a driver is missing, the command exits non-zero with the venv install command — run it.
 - If connectivity fails, surface the actionable error and stop. Do not proceed to Inception
   with a broken connection.
+- The output ends with a **time zone** comparison (source server, target default, client
+  session). A `TIME ZONE MISMATCH` warning is settled at Inception, where
+  `test-connection --project <P>` records it as decision `time_zone_alignment`; mention it to
+  the user now, and ask for the source server's and the application's zone names if unknown
+  (`time_zone.source` / `time_zone.client` in migration-config.yaml).
 
 ## Step 2b — Project record
 

@@ -21,7 +21,7 @@ source:
 
 target:
   jdbc:
-    url_pattern: "jdbc:mysql://<host>:<port>/<database>?sslMode=REQUIRED&serverTimezone=UTC"
+    url_pattern: "jdbc:mysql://<host>:<port>/<database>?sslMode=REQUIRED&serverTimezone=<target time_zone>"
     driver_class: "com.mysql.cj.jdbc.Driver"
     maven: {group: "com.mysql", artifact: "mysql-connector-j"}
     hibernate_dialect: "org.hibernate.dialect.MySQLDialect"
@@ -32,8 +32,9 @@ target:
       An Oracle schema becomes a MySQL database — and it is the LOWER-CASED SOURCE SCHEMA name
       (DEMO -> demo), NOT the database name from the migration's connections.yaml, which is only
       the login default. Point the app URL at the derived database. sslMode=REQUIRED is the
-      Connector/J 8.0.13+ property (supersedes useSSL/requireSSL). Set serverTimezone explicitly —
-      the connector otherwise infers it and shifts timestamps.
+      Connector/J 8.0.13+ property (supersedes useSSL/requireSSL). Set serverTimezone explicitly to the
+      target's time_zone (the zone settled by decision time_zone_alignment; UTC on Aurora by
+      default) — the connector otherwise infers it and shifts timestamps.
   dotnet:
     provider: "MySql.Data.MySqlClient  (or MySqlConnector)"
     conn_pattern: "Server=<host>;Port=<port>;Database=<database>;Uid=<user>;Pwd=<pw>;SslMode=Required;"

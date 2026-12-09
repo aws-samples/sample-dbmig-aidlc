@@ -61,6 +61,11 @@ def build_parser() -> argparse.ArgumentParser:
     # test-connection
     p = sub.add_parser("test-connection", help="verify source/target connectivity")
     p.add_argument("--side", choices=["source", "target", "both"], default="both")
+    # Own dest: only an explicit --project records the time zone decision (the
+    # generic --project falls back to migration-config, which would create a workspace).
+    p.add_argument("--project", dest="tz_project", default=None,
+                   help="record the time zone alignment check in this run workspace "
+                        "(decision time_zone_alignment when the zones differ)")
 
     # inventory
     p = sub.add_parser("inventory", help="assess a source schema; write reports")

@@ -60,7 +60,7 @@ Key functions:
 
 | SQL Server function | Aurora PostgreSQL function |
 |---|---|
-| `GETDATE`, `CURRENT_TIMESTAMP` | `NOW`, `CURRENT_DATE`, `CURRENT_TIME`, `CURRENT_TIMESTAMP` |
+| `GETDATE`, `CURRENT_TIMESTAMP` | `LOCALTIMESTAMP(3)` (session zone; `now()` is `timestamptz`) |
 | `GETUTCDATE` | `current_timestamp at time zone 'utc'` |
 | `DAY`, `MONTH`, `YEAR` | `EXTRACT(DAY/MONTH/YEAR FROM TIMESTAMP timestamp_value)` |
 | `DATEPART` | `EXTRACT`, `DATE_PART` |
@@ -70,8 +70,8 @@ Key functions:
 | `DATEFROMPARTS(y, m, d)` | `make_date(y, m, d)`; `DATETIMEFROMPARTS` → `make_timestamp(...)` |
 | `DATENAME(month, d)` | `to_char(d, 'TMMonth')` (verified) |
 | `ISDATE(s)` | `pg_input_is_valid(s, 'date')` (PG 16+, verified) |
-| `SYSDATETIME()` / `SYSUTCDATETIME()` | `clock_timestamp()` / `clock_timestamp() AT TIME ZONE 'utc'` |
-| `SYSDATETIMEOFFSET()` | `now()` (`timestamptz`) |
+| `SYSDATETIME()` / `SYSUTCDATETIME()` | `LOCALTIMESTAMP` / `now() AT TIME ZONE 'utc'`; `clock_timestamp()::timestamp` only where the time must advance inside a transaction |
+| `SYSDATETIMEOFFSET()` | `CURRENT_TIMESTAMP` (`timestamptz`) |
 | `SWITCHOFFSET` / `AT TIME ZONE 'Pacific Standard Time'` | `AT TIME ZONE 'America/Los_Angeles'` (IANA names, not Windows names) |
 | `CAST` and `CONVERT` | `CAST` / `to_char` / `to_timestamp` (see `cast-and-convert.md`) |
 
@@ -92,7 +92,7 @@ Wrap the frequently used ones in `IMMUTABLE` SQL functions (`CREATE FUNCTION dat
 - `DATEDIFF` has no direct equivalent. Use the boundary-counting formulas above; `date_part('month', age(d2, d1))` returns only the month *component* of the interval, which gives wrong results across years.
 - `DATEADD` becomes arithmetic with `INTERVAL` literals.
 - `GETUTCDATE` → `now() AT TIME ZONE 'utc'` (returns `timestamp` without time zone, verified).
-- `GETDATE()` / `CURRENT_TIMESTAMP` are evaluated per statement in SQL Server, but `now()`/`CURRENT_TIMESTAMP` are fixed at **transaction start** in PostgreSQL. Use `clock_timestamp()` where code measures elapsed time inside a transaction or loop.
-- The Aurora default time zone is `UTC`. SQL Server servers usually run in local time, so `GETDATE()` semantics change unless `timezone` is set per database or role (`ALTER DATABASE app SET timezone = 'America/New_York'`).
+- `GETDATE()` / `CURRENT_TIMESTAMP` are evaluated per statement in SQL Server, but `now()`/`CURRENT_TIMESTAMP` are fixed at **transaction start** in PostgreSQL. Use `clock_timestamp()` in a variable where code measures elapsed time inside a transaction or loop; it is volatile, so not in a `WHERE` (no index use, verified on 18).
+- The Aurora default time zone is `UTC`. SQL Server servers usually run in local time, so `GETDATE()` semantics change unless the target `timezone` parameter matches the source server's zone (parameter group, or `ALTER DATABASE app SET timezone = 'America/New_York'`) and clients do not override it (PostgreSQL JDBC sets the session zone to the JVM's). Correction: convert with native functions and settle the time zones at Inception (`./dbmig test-connection --project <P>`, decision `time_zone_alignment`).
 - `CONVERT(..., style)` date formatting → use `TO_CHAR` with a format mask (see CAST/CONVERT reference).
 - PostgreSQL distinguishes `clock_timestamp()` (real-time) vs `now()`/`transaction_timestamp()` (transaction start) vs `statement_timestamp()` — verify which semantics the original code expects.

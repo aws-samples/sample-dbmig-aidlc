@@ -55,7 +55,7 @@ prompt states the exact target database, and `apply-schema` cross-checks the cat
 
 ## 7. T-SQL programmable objects
 `IDENTITY`→`AUTO_INCREMENT`; `SCOPE_IDENTITY()`/`@@IDENTITY`→`LAST_INSERT_ID()`;
-`GETDATE()`→`NOW()`; `ISNULL`→`IFNULL`/`COALESCE`; `LEN`→`CHAR_LENGTH`; `TOP n`→`LIMIT n`;
+`GETDATE()`→`NOW(3)` (see §13); `ISNULL`→`IFNULL`/`COALESCE`; `LEN`→`CHAR_LENGTH`; `TOP n`→`LIMIT n`;
 `+` string concat→`CONCAT()`; `MERGE`→`INSERT ... ON DUPLICATE KEY UPDATE`; `TRY/CATCH`→
 `DECLARE ... HANDLER`; `RAISERROR`/`THROW`→`SIGNAL SQLSTATE`. CLR, Service Broker, linked
 servers, integrated full-text search, and columnstore have no equivalent — redesign or use AWS
@@ -134,3 +134,20 @@ direct port (PostgreSQL, by contrast, accepts `now()` in CHECK). Options:
 2. Rewrite as a `BEFORE INSERT/UPDATE` trigger that SIGNALs on violation — preserves
    enforcement at the cost of trigger machinery.
 Never drop the whole constraint silently: static bounds (e.g. `>= '1930-01-01'`) still port.
+
+## 13. Server time (GETDATE(), SYSDATETIME()) and time zones
+
+- `GETDATE()` / `CURRENT_TIMESTAMP` → `NOW(3)` (for `datetime(3)` columns); `SYSDATETIME()` →
+  `NOW(6)`; `GETUTCDATE()` → `UTC_TIMESTAMP(3)`; `SYSDATETIMEOFFSET()` → `NOW(6)` (the offset
+  is dropped). The time zones are checked at Inception (`./dbmig test-connection --project <P>`, decision `time_zone_alignment`), so convert with native functions: no `AT TIME ZONE`, no wrapper functions. Only when that decision is answered **explicit**, write
+  `CONVERT_TZ(UTC_TIMESTAMP(3), '+00:00', '<source zone>')` with the zone it names.
+- Why it is checked: `GETDATE()` is the server's local time; MySQL `NOW()` is the local time of
+  the session `time_zone`, which starts at the server's `time_zone` parameter (UTC on Aurora by
+  default). `datetime` stores no zone, so stored values keep the source server's local time.
+- **Timing.** MySQL `NOW()` is the start time of the current statement, also for each
+  statement inside a stored procedure (a stored function or trigger gets its calling statement's
+  start), which matches SQL Server `GETDATE()` closely. Never use MySQL `SYSDATE()`: it changes during a statement,
+  prevents an index range scan, and is unsafe for statement-based binary logging.
+- Default `NOW()` has whole seconds. Use `NOW(n)` only for a column with `n` fractional digits:
+  storing more digits than the column has ROUNDS (it can move to the next second), unlike the
+  source, which truncates.

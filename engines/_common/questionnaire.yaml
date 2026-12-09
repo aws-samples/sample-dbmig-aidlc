@@ -70,6 +70,36 @@ sections:
         text: Target engine version
         help: "Example: 17.7 (PostgreSQL) or 8.0 (Aurora MySQL 3). Version-specific defaults depend on it."
         writes_to: [connections:target.version]
+      - id: Q2.5
+        key: source_time_zone
+        type: text
+        optional: true
+        text: "Time zone of the source database server's operating system (IANA name; blank = compare the detected offset only)"
+        help: "Example: Australia/Sydney. SYSDATE / GETDATE() return this zone's local time; the name lets dbmig check daylight-saving changes."
+        writes_to: [config:time_zone.source]
+      - id: Q2.6
+        key: client_time_zone
+        type: text
+        optional: true
+        text: "Time zone the application sessions use (IANA name; blank = not known yet)"
+        help: "Example: the JVM's user.timezone. PostgreSQL JDBC sets the session zone to it; run-tests tests in it."
+        writes_to: [config:time_zone.client]
+      - id: Q2.7
+        key: time_zone_handling
+        optional: true
+        text: If the source server, target and client time zones differ
+        options:
+          - {id: A, recommended: true, label: "Align them: set the target's time zone parameter to the source server's zone and pin the application sessions",
+             guidance: "Convert server-time functions (SYSDATE, SYSTIMESTAMP, GETDATE(), SYSDATETIME()) with native target functions; the time zones are aligned by configuration, not in code.",
+             resolves: {time_zone_alignment: align}}
+          - {id: B, label: "Move to UTC on purpose (stored date/time values are shifted in the load and application)",
+             guidance: "Convert server-time functions with native target functions; the target runs in UTC and stored values are shifted outside the conversion.",
+             resolves: {time_zone_alignment: utc}}
+          - {id: C, label: "Keep the zones; name the source zone explicitly at every server-time call site",
+             guidance: "Convert server-time functions to an explicit conversion from UTC to the source server zone (time_zone.source) at every call site: PostgreSQL (statement_timestamp() AT TIME ZONE '<zone>')::timestamp(0), MySQL CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '<zone>').",
+             resolves: {time_zone_alignment: explicit}}
+          - {id: D, label: "Decide when a difference is found"}
+        writes_to: [policy]
 
   - id: "3"
     title: Connections (no passwords in this file)

@@ -298,6 +298,23 @@ class PostgreSQLEngine(TargetEngine):
     def server_version(self) -> str:
         return server_version(self.connection)
 
+    def server_time_zone(self):
+        # reset_val = the zone a new session starts with (server parameter, or a
+        # database/role setting), before any SET by the client.
+        name = self.scalar("SELECT reset_val FROM pg_settings WHERE name = 'TimeZone'")
+        off = self.scalar(
+            "SELECT (extract(epoch FROM (now() AT TIME ZONE %(z)s) "
+            "- (now() AT TIME ZONE 'UTC')) / 60)::int", {"z": name}) if name else None
+        self.rollback()
+        return {"name": name, "offset_minutes": off,
+                "hint": "TimeZone a new session starts with (parameter group or "
+                        "ALTER DATABASE/ROLE ... SET timezone)"}
+
+    def set_session_time_zone(self, zone):
+        self.scalar("SELECT set_config('TimeZone', %(z)s, false)", {"z": zone})
+        self.commit()      # a later rollback must not undo the session setting
+        return True
+
     def ensure_schema(self, schema):
         ensure_schema(self.connection, schema)
 

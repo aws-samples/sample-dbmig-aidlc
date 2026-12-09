@@ -5,8 +5,11 @@
 > Aurora PostgreSQL 18 versions offered in the Region at validation time: 18.3, 18.4, 18.6.
 
 The original AWS playbook was written for Aurora PostgreSQL 10–13. A new migration should
-target the **latest major version** (18). It has the most native Oracle-compatible features
-and the longest support window, and it avoids a near-term major upgrade. This file lists
+target the **latest major version** (18). Of the Aurora PostgreSQL majors, it has the native
+features listed below that replace older Oracle workarounds, and the latest Aurora end of
+standard support date (28 February 2031, per the
+[Aurora PostgreSQL release calendar](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraPostgreSQLReleaseNotes/aurorapostgresql-release-calendar.html)),
+so it avoids a near-term major upgrade. This file lists
 what changed and which conversion defaults follow from it. Topic files carry the details.
 
 ## Conversion defaults on PostgreSQL 18 (supersede older playbook advice)

@@ -12,7 +12,7 @@ return different results — convert **and** raise it in the change plan.
 
 | Oracle | MySQL | Note |
 |---|---|---|
-| `SYSDATE` / `SYSTIMESTAMP` | `NOW(6)` | `CURRENT_TIMESTAMP` also works |
+| `SYSDATE` / `SYSTIMESTAMP` | `NOW()` / `NOW(6)` | never MySQL `SYSDATE()`; session zone must match the source server's (decision `time_zone_alignment`) |
 | `NVL(a,b)` | `IFNULL(a,b)` / `COALESCE(a,b)` | |
 | `NVL2(a,b,c)` | `IF(a IS NOT NULL, b, c)` | |
 | `DECODE(e,k,v,…,d)` | `CASE WHEN e = k THEN v … ELSE d END` | |
@@ -116,7 +116,8 @@ Flag, don't assume:
 - **`@GeneratedValue`** → `GenerationType.IDENTITY` for `AUTO_INCREMENT`. A
   `@SequenceGenerator` has no target and must be replaced.
 - **`ddl-auto`** — keep `validate`/`none`; never let Hibernate alter a freshly-migrated schema.
-- **`serverTimezone`** — set it explicitly in the URL, or timestamps shift.
+- **`serverTimezone`** — set it explicitly in the URL to the target's `time_zone` (the zone
+  settled by decision `time_zone_alignment`), or timestamps shift.
 - **Identifier case** — decide once (lower case) and be consistent, because
   `lower_case_table_names` and the host filesystem both affect resolution.
 

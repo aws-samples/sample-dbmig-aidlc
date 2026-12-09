@@ -67,6 +67,28 @@ _Example: 17.7 (PostgreSQL) or 8.0 (Aurora MySQL 3). Version-specific defaults d
 
 [Answer]: 17.7
 
+### Q2.5 Time zone of the source database server's operating system (IANA name; blank = compare the detected offset only) *(optional)*
+
+_Example: Australia/Sydney. SYSDATE / GETDATE() return this zone's local time; the name lets dbmig check daylight-saving changes._
+
+[Answer]: America/New_York
+
+### Q2.6 Time zone the application sessions use (IANA name; blank = not known yet) *(optional)*
+
+_Example: the JVM's user.timezone. PostgreSQL JDBC sets the session zone to it; run-tests tests in it._
+
+[Answer]: America/New_York
+
+### Q2.7 If the source server, target and client time zones differ *(optional)*
+
+- A) Align them: set the target's time zone parameter to the source server's zone and pin the application sessions **(recommended)**
+- B) Move to UTC on purpose (stored date/time values are shifted in the load and application)
+- C) Keep the zones; name the source zone explicitly at every server-time call site
+- D) Decide when a difference is found
+- X) Other (describe)
+
+[Answer]: A
+
 ---
 
 ## Section 3 — Connections (no passwords in this file)

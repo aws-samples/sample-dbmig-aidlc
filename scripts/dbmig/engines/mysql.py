@@ -169,6 +169,23 @@ class MySQLEngine(TargetEngine):
     def server_version(self) -> str:
         return server_version(self.connection)
 
+    def server_time_zone(self):
+        # A dbmig session starts in the server's time_zone (dbmig never sets it), so
+        # NOW() - UTC_TIMESTAMP() is the offset the application gets by default.
+        cols, rows = self.fetch(
+            "SELECT @@GLOBAL.time_zone, @@system_time_zone, "
+            "TIMESTAMPDIFF(MINUTE, UTC_TIMESTAMP(), NOW())")
+        glob, system, off = rows[0] if rows else (None, None, None)
+        name = system if str(glob or "").upper() == "SYSTEM" else glob
+        return {"name": str(name) if name else None,
+                "offset_minutes": int(off) if off is not None else None,
+                "hint": f"time_zone parameter = {glob}" + (f" (system zone {system})"
+                                                           if str(glob).upper() == "SYSTEM" else "")}
+
+    def set_session_time_zone(self, zone):
+        self.execute("SET time_zone = %(z)s", {"z": zone})
+        return True
+
     def preflight_warnings(self):
         out = []
         glob = str(self.scalar("SELECT @@GLOBAL.sql_mode") or "")

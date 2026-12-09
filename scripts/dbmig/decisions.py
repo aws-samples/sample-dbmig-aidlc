@@ -78,6 +78,20 @@ KIND_OPTIONS: Dict[str, Dict[str, Any]] = {
             {"id": "rename", "label": "Rename the colliding converted routine(s) individually"},
         ],
     },
+    "time_zone_alignment": {
+        "question": "The source server, target and client time zones differ. How should this be handled?",
+        "options": [
+            {"id": "align", "label": "Align: set the target's time zone parameter to the source server's "
+                                     "zone and pin application sessions to it; native functions",
+             "recommended": True},
+            {"id": "utc", "label": "Move to UTC on purpose: shift stored date/time values in the load "
+                                   "and application (outside dbmig); native functions"},
+            {"id": "explicit", "label": "Keep the zones: name the source zone explicitly at every "
+                                        "server-time call site"},
+            {"id": "accept", "label": "Accept the difference: the application does not rely on "
+                                      "server-local time"},
+        ],
+    },
     "needs_human": {
         "question": "The unit failed to apply after the maximum retries. What next?",
         "options": [

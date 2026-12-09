@@ -115,6 +115,9 @@ MIGRATION_CONFIG_KEYS: Dict[str, Any] = {
         },
     },
     "cutover": {"require_rollback_plan": None},
+    # Time zone alignment check (dbmig.timezones): IANA names; the source server's zone
+    # is detected only as an offset, the client's cannot be detected.
+    "time_zone": {"source": None, "client": None},
 }
 
 # Keys earlier templates documented but dbmig never implemented, with what to do instead.
