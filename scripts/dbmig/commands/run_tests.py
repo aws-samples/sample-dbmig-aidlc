@@ -214,7 +214,7 @@ def run(args) -> int:
         return 2
 
     # Run both sides in the application's session zone (time_zone.client), so the
-    # tests see what the application will: converted LOCALTIMESTAMP / NOW() follow it,
+    # tests see what the application will: converted statement_timestamp() / NOW() follow it,
     # source SYSDATE / GETDATE() do not.
     client_tz = (mig.get("time_zone") or {}).get("client")
     if client_tz:

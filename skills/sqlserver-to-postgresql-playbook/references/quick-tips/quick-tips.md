@@ -52,7 +52,7 @@ These tips address common challenges and functional differences encountered when
 - *(corrected)* `CREATE PROCEDURE` **is supported** (PG 11+), with `COMMIT`/`ROLLBACK` and `INOUT`/`OUT` parameters returned by `CALL` (PG 14+, verified). Procedures that return result sets → `RETURNS TABLE` functions or `INOUT refcursor`. See `../tsql/stored-procedures.md`.
 - `TOP n` → `LIMIT n` / `FETCH FIRST n ROWS ONLY`; `TOP n WITH TIES` → `FETCH FIRST n ROWS WITH TIES`.
 - `NOLOCK` hints can be dropped: PostgreSQL readers never block writers and never read uncommitted data.
-- `GETDATE()` → `LOCALTIMESTAMP(3)`, `SYSDATETIME()` → `LOCALTIMESTAMP` (both fixed at transaction start, in the session zone); `clock_timestamp()::timestamp` in a variable only where the time must advance. The time zones are checked at Inception (decision `time_zone_alignment`).
+- `GETDATE()` → `statement_timestamp()::timestamp(3)`, `SYSDATETIME()` → `statement_timestamp()::timestamp` (statement start, like SQL Server, in the session zone); `clock_timestamp()::timestamp` in a variable only where the time must advance. The time zones are checked at Inception (decision `time_zone_alignment`).
 - Beware of control characters when copying and pasting a script into PostgreSQL clients; PostgreSQL is more sensitive to them than SQL Server, and the resulting syntax errors are hard to find.
 
 ## Conversion notes

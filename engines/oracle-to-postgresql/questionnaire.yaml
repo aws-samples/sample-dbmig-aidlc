@@ -38,7 +38,7 @@ sections:
         text: Oracle DATE (always carries a time part)
         options:
           - {id: A, recommended: true, label: "timestamp(0) — keeps the time part",
-             guidance: "Map Oracle DATE to timestamp(0); SYSDATE to LOCALTIMESTAMP(0) (it follows the session time zone; the zones are checked at Inception)."}
+             guidance: "Map Oracle DATE to timestamp(0); SYSDATE to statement_timestamp()::timestamp(0) (it follows the session time zone; the zones are checked at Inception)."}
           - {id: B, label: "date — the application never stores a time part",
              guidance: "Map Oracle DATE to date (the customer confirmed no time part is stored); TRUNC(date) becomes a no-op."}
         writes_to: [policy]

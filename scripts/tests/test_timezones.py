@@ -231,7 +231,7 @@ def test_mysql_system_zone_and_bound_session_zone():
 def test_server_time_construct_hints():
     pg = detect_constructs("v := SYSDATE - 1;", "oracle-to-postgresql")
     my = detect_constructs("v := SYSDATE - 1;", "oracle-to-mysql")
-    assert any("LOCALTIMESTAMP(0)" in h and "clock_timestamp" in h for h in pg)
+    assert any("statement_timestamp()::timestamp(0)" in h and "clock_timestamp" in h for h in pg)
     assert any("never MySQL SYSDATE()" in h for h in my)
-    assert any("LOCALTIMESTAMP(3)" in h
+    assert any("statement_timestamp()::timestamp(3)" in h
                for h in detect_constructs("SET @d = GETDATE()", "sqlserver-to-postgresql"))

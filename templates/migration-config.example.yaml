@@ -109,7 +109,7 @@ cutover:
   require_rollback_plan: true
 
 # Time zones. Oracle SYSDATE / SQL Server GETDATE() return the SOURCE SERVER's local time;
-# the converted code keeps native functions (PostgreSQL LOCALTIMESTAMP, MySQL NOW()), which
+# the converted code keeps native functions (PostgreSQL statement_timestamp()::timestamp, MySQL NOW()), which
 # return the SESSION's local time. ./dbmig test-connection compares the source server zone
 # (detected as an offset), the target's default zone (detected) and these settings, and
 # --project <P> records a decision (time_zone_alignment) when they differ.

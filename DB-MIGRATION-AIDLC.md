@@ -165,7 +165,7 @@ explicit approval gate before the next begins.
 2. **Naming-conflict check** on the `<package>_<subprogram>` flattening → **clean** (17 package
    subprograms + 10 standalone routines, no collisions).
 3. The AI assistant converts each object: packages flattened to `demo.<package>_<subprogram>` routines;
-   PL/SQL → PL/pgSQL (`NVL`→`coalesce`, `SYSDATE`→`LOCALTIMESTAMP(0)`, `REGEXP_LIKE`→`~`, PIPELINED →
+   PL/SQL → PL/pgSQL (`NVL`→`coalesce`, `SYSDATE`→`statement_timestamp()::timestamp(0)`, `REGEXP_LIKE`→`~`, PIPELINED →
    `RETURNS TABLE`, `RAISE_APPLICATION_ERROR`→`RAISE EXCEPTION`, cross-calls rewritten).
 4. `apply-schema --code` → **20/20 applied**.
 > **Gate:** "Approve the converted code?" → approved.

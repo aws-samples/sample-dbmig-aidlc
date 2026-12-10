@@ -60,7 +60,7 @@ Key functions:
 
 | SQL Server function | Aurora PostgreSQL function |
 |---|---|
-| `GETDATE`, `CURRENT_TIMESTAMP` | `LOCALTIMESTAMP(3)` (session zone; `now()` is `timestamptz`) |
+| `GETDATE`, `CURRENT_TIMESTAMP` | `statement_timestamp()::timestamp(3)` (statement start, session zone) |
 | `GETUTCDATE` | `current_timestamp at time zone 'utc'` |
 | `DAY`, `MONTH`, `YEAR` | `EXTRACT(DAY/MONTH/YEAR FROM TIMESTAMP timestamp_value)` |
 | `DATEPART` | `EXTRACT`, `DATE_PART` |
@@ -70,8 +70,8 @@ Key functions:
 | `DATEFROMPARTS(y, m, d)` | `make_date(y, m, d)`; `DATETIMEFROMPARTS` → `make_timestamp(...)` |
 | `DATENAME(month, d)` | `to_char(d, 'TMMonth')` (verified) |
 | `ISDATE(s)` | `pg_input_is_valid(s, 'date')` (PG 16+, verified) |
-| `SYSDATETIME()` / `SYSUTCDATETIME()` | `LOCALTIMESTAMP` / `now() AT TIME ZONE 'utc'`; `clock_timestamp()::timestamp` only where the time must advance inside a transaction |
-| `SYSDATETIMEOFFSET()` | `CURRENT_TIMESTAMP` (`timestamptz`) |
+| `SYSDATETIME()` / `SYSUTCDATETIME()` | `statement_timestamp()::timestamp` / `statement_timestamp() AT TIME ZONE 'utc'`; `clock_timestamp()::timestamp` only where the time must advance inside a transaction |
+| `SYSDATETIMEOFFSET()` | `statement_timestamp()` (`timestamptz`) |
 | `SWITCHOFFSET` / `AT TIME ZONE 'Pacific Standard Time'` | `AT TIME ZONE 'America/Los_Angeles'` (IANA names, not Windows names) |
 | `CAST` and `CONVERT` | `CAST` / `to_char` / `to_timestamp` (see `cast-and-convert.md`) |
 

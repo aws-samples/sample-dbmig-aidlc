@@ -30,7 +30,7 @@ status and the **time zones** it prints (source server, target default, client s
 `01-assessment/preflight.md`. Stop if it fails.
 
 **Time zones.** Converted `SYSDATE`/`GETDATE()` code uses native functions (PostgreSQL
-`LOCALTIMESTAMP`, MySQL `NOW()`), which follow the session zone, while the source returned the
+`statement_timestamp()::timestamp`, MySQL `NOW()`), which follow the session zone, while the source returned the
 source server's zone. So the zones are checked here instead of in code: when they differ,
 `test-connection --project` records decision `time_zone_alignment` (align / utc / explicit /
 accept; a questionnaire policy may answer it). Present it with the other decisions. The source

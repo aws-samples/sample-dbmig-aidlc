@@ -2,15 +2,15 @@
 
 Oracle `SYSDATE`/`SYSTIMESTAMP` and SQL Server `GETDATE()`/`SYSDATETIME()` return the
 **source server's** local time, whatever the client's session zone is. dbmig converts them to
-native target functions, which return the **session's** local time:
+native target functions, which return the **session's** local time once cast to `timestamp`:
 
 | Source | PostgreSQL target | MySQL target |
 |---|---|---|
-| Oracle `SYSDATE` | `LOCALTIMESTAMP(0)` | `NOW()` |
-| Oracle `SYSTIMESTAMP` | `CURRENT_TIMESTAMP` | `NOW(6)` |
-| SQL Server `GETDATE()` | `LOCALTIMESTAMP(3)` | `NOW(3)` |
-| SQL Server `SYSDATETIME()` | `LOCALTIMESTAMP` | `NOW(6)` |
-| SQL Server `GETUTCDATE()` | `now() AT TIME ZONE 'UTC'` | `UTC_TIMESTAMP(3)` |
+| Oracle `SYSDATE` | `statement_timestamp()::timestamp(0)` | `NOW()` |
+| Oracle `SYSTIMESTAMP` | `statement_timestamp()` | `NOW(6)` |
+| SQL Server `GETDATE()` | `statement_timestamp()::timestamp(3)` | `NOW(3)` |
+| SQL Server `SYSDATETIME()` | `statement_timestamp()::timestamp` | `NOW(6)` |
+| SQL Server `GETUTCDATE()` | `statement_timestamp() AT TIME ZONE 'UTC'` | `UTC_TIMESTAMP(3)` |
 
 Stored DATE/datetime values were also written in the source server's local time. The
 converted code therefore matches the source only when three zones agree:
@@ -52,11 +52,13 @@ Converted functions also differ in **when** the time is read:
 
 - **Source:** `SYSDATE` and `GETDATE()` are evaluated once per statement, so they advance
   inside a transaction.
-- **PostgreSQL:** `now()` and `LOCALTIMESTAMP` are fixed at transaction start (in a procedure,
-  until its next `COMMIT`). `statement_timestamp()` is fixed for the whole `CALL`. Where code
-  needs the time to advance, for example in loops, elapsed-time measurement or step logging,
-  the conversion puts `clock_timestamp()::timestamp(0)` into a variable. It is never used
-  directly in a `WHERE` clause: it is volatile, so PostgreSQL can't use an index for it.
+- **PostgreSQL:** `statement_timestamp()` is the start time of the current statement, which
+  matches the source for SQL the application sends and for column defaults. (`now()` and
+  `LOCALTIMESTAMP` would stay fixed for the whole transaction.) Inside one `CALL` it does not
+  change. Where code needs the time to advance, for example in loops, elapsed-time measurement
+  or step logging, the conversion puts `clock_timestamp()::timestamp(0)` into a variable. It is
+  never used directly in a `WHERE` clause: it is volatile, so PostgreSQL can't use an index for
+  it. The cast to `timestamp(0)` rounds fractional seconds, while the source truncates.
 - **MySQL:** `NOW()` is the start time of each statement, also inside a stored procedure,
   which matches the source. MySQL `SYSDATE()` is never used: it changes during a statement,
   prevents an index range scan, and is unsafe for statement-based binary logging.

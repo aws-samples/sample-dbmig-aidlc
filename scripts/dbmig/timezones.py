@@ -2,7 +2,7 @@
 
 Oracle ``SYSDATE``/``SYSTIMESTAMP`` and SQL Server ``GETDATE()``/``SYSDATETIME()``
 return the SOURCE SERVER's local time. Converted code keeps native target functions
-(PostgreSQL ``LOCALTIMESTAMP``, MySQL ``NOW()``), which return the time in the
+(PostgreSQL ``statement_timestamp()::timestamp``, MySQL ``NOW()``), which return the time in the
 SESSION's zone: the target's configured zone unless the client changes it (pgJDBC
 sets it to the JVM's zone). Stored DATE/datetime values were also written in the
 source server's zone. So the conversion is only equivalent when three zones agree:
@@ -166,7 +166,7 @@ def assess(source: Dict[str, Any], target: Dict[str, Any], cfg: Optional[Dict[st
         if target_engine == "postgresql":
             notes.append("time_zone.client is not set: confirm the application's session zone. "
                          "PostgreSQL JDBC sets the session zone to the JVM's zone, so "
-                         "LOCALTIMESTAMP follows the application servers, not the database")
+                         "converted SYSDATE / GETDATE() code follows the application servers, not the database")
         else:
             notes.append("time_zone.client is not set: confirm the application's session zone "
                          "matches the source server's")

@@ -16,7 +16,7 @@ Two classes, handled differently:
 
 | Oracle | PostgreSQL | Note |
 |---|---|---|
-| `SYSDATE` | `LOCALTIMESTAMP(0)` | session zone: must match the source server's (decision `time_zone_alignment`) |
+| `SYSDATE` | `statement_timestamp()::timestamp(0)` | session zone: must match the source server's (decision `time_zone_alignment`) |
 | `SYSTIMESTAMP` | `CURRENT_TIMESTAMP` | |
 | `NVL(a,b)` | `COALESCE(a,b)` | |
 | `NVL2(a,b,c)` | `CASE WHEN a IS NOT NULL THEN b ELSE c END` | |
@@ -65,7 +65,7 @@ change plan with its risk, and in the final report with a review owner.
 - **Implicit type coercion.** Oracle silently compares `VARCHAR2` to `NUMBER`; PostgreSQL raises
   `operator does not exist`. Add an explicit cast — and note casting text→numeric now *errors*
   on non-numeric data that Oracle tolerated. That makes it a data-quality question.
-- **Session time zone.** Converted `SYSDATE`/`GETDATE()` became `LOCALTIMESTAMP`, which follows the
+- **Session time zone.** Converted `SYSDATE` became `statement_timestamp()::timestamp(0)`, which follows the
   session zone. PostgreSQL JDBC sets it to the JVM's `user.timezone` at connect (it overrides the
   server parameter), so check the JVM zone against decision `time_zone_alignment` and record it
   in the change plan.

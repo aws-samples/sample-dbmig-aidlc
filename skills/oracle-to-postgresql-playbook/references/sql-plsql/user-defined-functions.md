@@ -62,7 +62,7 @@ FROM EMPLOYEES;
 
 - `RETURN <type>` → `RETURNS <type>`; type names map (`NUMBER`→`NUMERIC`, etc.).
 - Drop `FROM dual` — PostgreSQL allows bare `SELECT expr INTO var;`.
-- `SYSDATE` → `LOCALTIMESTAMP(0)`. It is fixed at transaction start (`clock_timestamp()` advances) and follows the session time zone, which is checked at Inception (decision `time_zone_alignment`).
+- `SYSDATE` → `statement_timestamp()::timestamp(0)`. It is fixed at statement start (`clock_timestamp()` advances) and follows the session time zone, which is checked at Inception (decision `time_zone_alignment`).
 - Oracle `DETERMINISTIC` → `IMMUTABLE` (required for use in expression indexes). Otherwise mark `STABLE` when the function only reads tables, and `PARALLEL SAFE` when it can run in parallel workers. Wrong volatility silently disables index use or caches stale results.
 - Simple one-expression functions: use `LANGUAGE sql` with an SQL-standard body (`RETURN expr`, PG 14+). SQL functions can be inlined into the calling query, which avoids per-row PL/pgSQL call overhead.
 - Oracle `RESULT_CACHE` has no equivalent; drop it.

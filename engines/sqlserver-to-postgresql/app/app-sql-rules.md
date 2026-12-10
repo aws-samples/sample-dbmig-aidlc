@@ -12,7 +12,7 @@ return different results — convert **and** raise it in the change plan.
 
 | SQL Server | PostgreSQL | Note |
 |---|---|---|
-| `GETDATE()` / `SYSDATETIME()` | `LOCALTIMESTAMP(3)` / `LOCALTIMESTAMP` | session zone: must match the source server's (decision `time_zone_alignment`) |
+| `GETDATE()` / `SYSDATETIME()` | `statement_timestamp()::timestamp(3)` / `statement_timestamp()::timestamp` | session zone: must match the source server's (decision `time_zone_alignment`) |
 | `GETUTCDATE()` | `now() AT TIME ZONE 'UTC'` | |
 | `ISNULL(a,b)` | `COALESCE(a,b)` | |
 | `a + b` (strings) | `a \|\| b` | **`+` on text is addition in PG** — see §2 |
@@ -65,7 +65,7 @@ return different results — convert **and** raise it in the change plan.
   dirty data SQL Server tolerated — a data-quality question.
 - **`bit` → `boolean`.** If the migration mapped `bit` to `boolean`, code binding `0`/`1` or
   comparing `= 1` must switch to `true`/`false`. Check the conversion log for which mapping was used.
-- **Session time zone.** Converted `GETDATE()` became `LOCALTIMESTAMP`, which follows the session
+- **Session time zone.** Converted `GETDATE()` became `statement_timestamp()::timestamp(3)`, which follows the session
   zone; SQL Server had none. PostgreSQL JDBC sets it to the JVM's `user.timezone` at connect (it
   overrides the server parameter), so check the JVM zone against decision `time_zone_alignment`
   and record it in the change plan.

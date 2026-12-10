@@ -95,7 +95,7 @@ context, so keep it prescriptive.
 - **`SELECT … INTO`** raises `NO_DATA_FOUND` in Oracle; plain PL/pgSQL `SELECT INTO` does **not**. Use
   `SELECT … INTO STRICT` (raises `NO_DATA_FOUND`/`TOO_MANY_ROWS`) when the Oracle code relied on it.
 - **`DETERMINISTIC`** → `IMMUTABLE`; `PARALLEL_ENABLE` → `PARALLEL SAFE`.
-- **Function/expression mapping**: `NVL`→`COALESCE`, `SYSDATE`→`LOCALTIMESTAMP(0)` (see *Server time* below),
+- **Function/expression mapping**: `NVL`→`COALESCE`, `SYSDATE`→`statement_timestamp()::timestamp(0)` (see *Server time* below),
   `DBMS_OUTPUT.PUT_LINE`→`RAISE NOTICE`, `RAISE_APPLICATION_ERROR`→`RAISE EXCEPTION`,
   `SQL%ROWCOUNT`→`GET DIAGNOSTICS x = ROW_COUNT`, `FETCH FIRST n ROWS ONLY`→`LIMIT n`,
   `TRUNC(date)`→`col::date`, `REGEXP_LIKE(x,p)`→`x ~ p`.
@@ -105,22 +105,27 @@ context, so keep it prescriptive.
 
 ## Server time (SYSDATE, SYSTIMESTAMP) and time zones
 
-- `SYSDATE` → `LOCALTIMESTAMP(0)`; `SYSTIMESTAMP` → `CURRENT_TIMESTAMP`. The time zones are checked at Inception (`./dbmig test-connection --project <P>`, decision `time_zone_alignment`), so convert with native functions: no `AT TIME ZONE`, no wrapper functions. Only when that
-  decision is answered **explicit** (keep the zones), write
+- `SYSDATE` → `statement_timestamp()::timestamp(0)`; `SYSTIMESTAMP` → `statement_timestamp()`.
+  The time zones are checked at Inception (`./dbmig test-connection --project <P>`, decision `time_zone_alignment`), so convert with native functions: no `AT TIME ZONE`, no wrapper functions. Only when that decision is answered **explicit** (keep the zones), write
   `(statement_timestamp() AT TIME ZONE '<source zone>')::timestamp(0)` with the zone it names.
 - Why it is checked: `SYSDATE` is the source server's local time, whatever the session zone.
-  `LOCALTIMESTAMP` is the session's local time, and `now()` stored in a `timestamp` column or
-  variable is converted in the session zone too. Clients set the session zone (PostgreSQL JDBC
-  uses the JVM's zone).
-- **Timing differs.** Oracle `SYSDATE` is evaluated once per SQL statement and again for every
-  procedural evaluation, so it advances inside a transaction. PostgreSQL `now()` and
-  `LOCALTIMESTAMP` are fixed at transaction start (in a procedure, until its next `COMMIT`), and
-  `statement_timestamp()` is fixed for the whole `CALL`. Where code reads the time more than once
-  and needs it to move (loops waiting for a deadline, elapsed-time measurement, step logging,
-  code after a wait), assign `clock_timestamp()::timestamp(0)` to a variable and use the
+  `statement_timestamp()` is a `timestamptz`; casting it to `timestamp` gives the session's local
+  time, as does storing it in a `timestamp` column or variable. Clients set the session zone
+  (PostgreSQL JDBC uses the JVM's zone).
+- **Timing.** Oracle `SYSDATE` is evaluated once per SQL statement (every row gets the same value) and
+  again for each statement, so it advances inside a transaction. `statement_timestamp()` matches
+  that for SQL the application sends and for column defaults; `now()` / `LOCALTIMESTAMP` would
+  stay fixed for the whole transaction (verified on PostgreSQL 18). It is `STABLE`, so an index
+  on the compared column is still used. Inside one `CALL` it does not change, while `SYSDATE`
+  advances between procedural statements: where code reads the time more than once and needs it
+  to move (loops waiting for a deadline, elapsed-time measurement, step logging, code after a
+  wait or a `COMMIT`), assign `clock_timestamp()::timestamp(0)` to a variable and use the
   variable. Never put `clock_timestamp()` itself in a `WHERE` clause: it is volatile, so
   PostgreSQL cannot use an index for it (verified on PostgreSQL 18: Seq Scan instead of Index
   Only Scan). Note each such site in the conversion log.
+- The cast to `timestamp(0)` rounds fractional seconds (10:00:00.7 becomes 10:00:01); the source
+  truncates. Accept it, or write `date_trunc('second', statement_timestamp())::timestamp(0)`
+  where a value must never be ahead of the clock.
 
 ## Transactions in procedures (testability)
 
